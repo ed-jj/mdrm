@@ -20,7 +20,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>mdrm</title>
+    <title>tag.toolbox</title>
+    <meta name="apple-mobile-web-app-title" content="tag.toolbox">
+    <meta name="application-name" content="tag.toolbox">
     <meta name="theme-color" content="#111318">
     <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icons/icon.svg') }}">
@@ -62,7 +64,7 @@
                     <rect class="tb-light" x="44" y="24.5" width="7" height="10" rx="1.8"/>
                     <path class="tb-light" d="M35.5 36.2v9.6a3.6 3.6 0 1 1-2.2-3.3v-8.8l9.4-2.3v7.6a3.6 3.6 0 1 1-2.2-3.3v-2.9z"/>
                 </svg>
-                <span class="app-title-text">metadata remote</span>
+                <span class="app-title-text">tag.toolbox</span>
             </a>
         </h1>
         <button class="help-button" id="help-button" title="Show keyboard shortcuts" tabindex="0"><b>?</b></button>
@@ -111,6 +113,12 @@
             <div class="pane-header">
                 <span>Files <span class="file-count" id="file-count">(0)</span></span>
                 <div class="icon-controls">
+                    <button class="control-icon" id="files-upload-btn" title="Upload an image (jpg / png) to this folder - a file with the same name is replaced" tabindex="0"
+                            onclick="document.getElementById('image-upload-input').click()">
+                        <svg class="md-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+                    </button>
+                    <input type="file" id="image-upload-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display: none;"
+                           onchange="window.MetadataRemote.Files.Manager.uploadImage(event)">
                     <button class="control-icon" id="files-filter-btn" title="Filter files (/)" tabindex="0">
                         <svg class="md-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
                     </button>
@@ -144,6 +152,26 @@
             <div class="metadata-content">
                 <div id="no-file-message" class="no-file-selected">
                     Select a file to edit its metadata
+                </div>
+                
+                <!-- Image view (cover.jpg / folder.png ... selected in the Files list) -->
+                <div id="image-section" class="image-section" style="display: none;">
+                    <div class="image-props" id="image-props"></div>
+                    <h3 class="metadata-title image-title">
+                        <span class="metadata-title-text"><span id="image-filename" class="filename-display"></span></span>
+                        <span class="file-step-buttons">
+                            <button type="button" class="file-step-btn file-prev-btn" title="Previous file in folder" aria-label="Previous file in folder" onclick="window.MetadataRemote.Files.Navigation.step(-1)">&#8249;</button>
+                            <button type="button" class="file-step-btn file-next-btn" title="Next file in folder" aria-label="Next file in folder" onclick="window.MetadataRemote.Files.Navigation.step(1)">&#8250;</button>
+                        </span>
+                    </h3>
+                    <div class="image-actions">
+                        <button type="button" class="image-rename-btn" id="image-rename-btn" style="display: none;"
+                                onclick="window.MetadataRemote.Files.Manager.renameImageToFolder()">Rename to folder.jpg</button>
+                        <span class="image-status" id="image-status" aria-live="polite"></span>
+                    </div>
+                    <div class="image-preview-wrap">
+                        <img id="image-preview" class="image-preview" alt="">
+                    </div>
                 </div>
                 
                 <div id="metadata-section" style="display: none;">
@@ -189,6 +217,8 @@
                         </button>
                         <button type="button" class="spectrogram-btn" style="display: none;" onclick="window.MetadataRemote.Metadata.Spectrogram.open()"
                                 title="Open the spectrogram of this file in a new tab">Spectrogram</button>
+                        <button type="button" class="rename-files-btn" onclick="window.MetadataRemote.Files.RenameFromTags.open()"
+                                title="Rename every music file in this folder to: [disc.]track. Artist - Title (preview first)">Rename files</button>
                         <button type="button" class="convert-btn btn-status" style="display: none;" onclick="window.MetadataRemote.Metadata.Convert.showChoice()"
                                 title="Convert FLAC to 16-bit / 44.1 kHz (16/44.1 and 16/48 files are left alone). Originals are moved to a folder named &lt;album&gt;_originals next to the album folder, then ReplayGain is recalculated">
                             <span class="btn-status-content">Convert 16/44.1</span>
@@ -382,6 +412,24 @@
         </div>
     </div>
     
+    <!-- Rename files from tags: preview -->
+    <div class="rename-overlay" id="rename-overlay" onclick="window.MetadataRemote.Files.RenameFromTags.close()"></div>
+    <div class="rename-box" id="rename-box" role="dialog" aria-modal="true" aria-labelledby="rename-title">
+        <div class="rename-title" id="rename-title">Rename files</div>
+        <div class="rename-subtitle" id="rename-subtitle">[disc.]track. Artist - Title</div>
+        <div class="rename-table-wrap">
+            <table class="rename-table">
+                <thead><tr><th>Current name</th><th>New name</th></tr></thead>
+                <tbody id="rename-tbody"></tbody>
+            </table>
+        </div>
+        <div class="rename-summary" id="rename-summary"></div>
+        <div class="rename-actions">
+            <button type="button" class="unsaved-btn unsaved-cancel" onclick="window.MetadataRemote.Files.RenameFromTags.close()">Cancel</button>
+            <button type="button" class="unsaved-btn unsaved-save" id="rename-confirm" onclick="window.MetadataRemote.Files.RenameFromTags.apply()">Rename</button>
+        </div>
+    </div>
+    
     <!-- Hidden audio player -->
     <audio id="audio-player"></audio>
 
@@ -391,7 +439,7 @@
         <button class="help-close" id="help-close">✕</button>
         
         <div class="help-app-name">
-            <h2>Metadata Remote (mdrm) v1.2.0</h2>
+            <h2>tag.toolbox</h2>
         </div>
         
         <div class="help-content">
@@ -581,6 +629,7 @@
 
     <!-- Previous / next file and mobile layout -->
     <script src="{{ url_for('static', filename='js/files/file-navigation.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/files/rename-from-tags.js') }}"></script>
     <script src="{{ url_for('static', filename='js/ui/mobile-layout.js') }}"></script>
     
     <!-- History modules -->

@@ -229,7 +229,8 @@
                 path.textContent = State.currentPath ? State.currentPath.split('/').join(' › ') : 'No folder selected';
             } else if (tab === 'tags') {
                 back.textContent = '‹ Files';
-                path.textContent = State.currentFile ? State.currentFile.split('/').pop() : 'No file selected';
+                const current = State.currentFile || State.currentImage;
+                path.textContent = current ? current.split('/').pop() : 'No file selected';
             } else {
                 back.textContent = '';
                 path.textContent = '';

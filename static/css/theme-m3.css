@@ -441,3 +441,78 @@ html .loading-text { color: var(--m-on-surf-v) !important; }
     html .panel-toolbar > .replaygain-status:empty { display: none; }
     .inline-choice-btn { padding: 0.5rem 0.9rem; }
 }
+
+/* ===== Rename files / images ===== */
+html .rename-files-btn {
+    background: var(--m-sc) !important; color: var(--m-on-sc) !important;
+    border: none !important; border-radius: 999px !important; box-shadow: none !important;
+}
+html .rename-files-btn:hover { box-shadow: inset 0 0 0 100px var(--m-hover) !important; }
+.format-badge.image { background: var(--m-okc); color: var(--m-on-okc); }
+html #files-upload-btn.busy { opacity: 0.5; pointer-events: none; }
+
+/* Image view */
+.image-section { padding-bottom: 1rem; }
+.image-props {
+    font-size: 0.85rem; color: var(--m-on-surf-v); font-variant-numeric: tabular-nums;
+    padding: 0.45rem 0.8rem; margin-bottom: 0.6rem; border-radius: 10px; background: var(--m-low);
+}
+.image-props:empty { display: none; }
+.image-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.25rem 0 0.8rem; }
+html .image-rename-btn {
+    background: var(--m-pc) !important; color: var(--m-on-pc) !important; border: none !important;
+    border-radius: 999px !important; padding: 0.5rem 1.1rem; font-size: 0.88rem; cursor: pointer; font-family: inherit;
+}
+html .image-rename-btn:hover { box-shadow: inset 0 0 0 100px var(--m-hover) !important; }
+html .image-rename-btn:disabled { opacity: 0.6; cursor: default; }
+.image-status { font-size: 0.85rem; color: var(--m-on-surf-v); }
+.image-status.success { color: var(--m-ok); }
+.image-status.error { color: var(--m-e); }
+.image-preview-wrap {
+    background: var(--m-low); border-radius: 16px; padding: 12px;
+    display: flex; align-items: center; justify-content: center; min-height: 120px;
+}
+.image-preview { max-width: 100%; max-height: 70vh; border-radius: 8px; display: block; }
+.image-preview:not([src]) { display: none; }
+
+/* Rename preview popup */
+.rename-overlay { position: fixed; inset: 0; background: var(--m-scrim); z-index: 1000; display: none; }
+.rename-overlay.active { display: block; }
+.rename-box {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1001;
+    width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px);
+    display: none; flex-direction: column; gap: 0.6rem;
+    background: var(--m-high); color: var(--m-on-surf); border-radius: 28px; padding: 1.4rem 1.4rem 1.1rem;
+    box-shadow: 0 4px 16px rgba(0,0,0,.35); box-sizing: border-box;
+}
+.rename-box.active { display: flex; }
+.rename-title { font-size: 1.3rem; font-weight: 500; }
+.rename-subtitle { font-size: 0.85rem; color: var(--m-on-surf-v); margin-top: -0.3rem; }
+.rename-table-wrap { overflow: auto; min-height: 60px; border-radius: 12px; background: var(--m-lowest); }
+.rename-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.rename-table th {
+    position: sticky; top: 0; text-align: left; font-weight: 500; color: var(--m-on-surf-v);
+    background: var(--m-mid); padding: 0.55rem 0.75rem;
+}
+.rename-table td { padding: 0.45rem 0.75rem; border-top: 1px solid var(--m-outline-v); vertical-align: top; overflow-wrap: anywhere; }
+.rename-row.rename td:last-child { color: var(--m-p); font-weight: 500; }
+.rename-row.same td:last-child { color: var(--m-outline); font-style: italic; }
+.rename-row.conflict td:last-child, .rename-row.error td:last-child { color: var(--m-e); }
+.rename-note { font-size: 0.78rem; margin-top: 0.15rem; }
+.rename-loading { color: var(--m-on-surf-v); text-align: center; padding: 1rem !important; }
+.rename-summary { font-size: 0.85rem; color: var(--m-on-surf-v); }
+.rename-summary.error { color: var(--m-e); }
+.rename-actions { display: flex; justify-content: flex-end; gap: 0.6rem; }
+.rename-actions .unsaved-btn { padding: 0.55rem 1.3rem; font-size: 0.9rem; cursor: pointer; font-family: inherit; }
+.rename-actions .unsaved-btn:disabled { opacity: 0.5; cursor: default; }
+@media (max-width: 900px) {
+    .rename-box { padding: 1.1rem 1rem 0.9rem; border-radius: 24px; }
+    .rename-table { font-size: 0.8rem; }
+    .image-preview { max-height: 55vh; }
+}
+
+/* Rename files / Convert: same size as the other folder tool buttons */
+.rename-files-btn, .convert-btn {
+    padding: 0.4rem 0.8rem; font-size: 0.75rem; cursor: pointer;
+    white-space: nowrap; position: relative; overflow: hidden; font-family: inherit;
+}

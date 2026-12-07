@@ -118,7 +118,8 @@
             // Check for audiobook format
             const isAudiobook = ext === 'M4B';
             
-            const kind = isAudiobook ? 'audiobook' : (isLossless ? 'lossless' : 'lossy');
+            const isImage = ['JPG', 'JPEG', 'PNG'].includes(ext);
+            const kind = isImage ? 'image' : (isAudiobook ? 'audiobook' : (isLossless ? 'lossless' : 'lossy'));
             let badgeHtml = `<span class="format-badge ${kind}">${ext}</span>`;
 
             if (hasLimitations) {

@@ -186,6 +186,7 @@
             const mb = bytes / (1000 * 1000);
             if (mb >= 1000) return (mb / 1000).toFixed(1) + ' GB';
             if (mb >= 100) return Math.round(mb) + ' MB';
+            if (mb < 1) return Math.max(1, Math.round(bytes / 1000)) + ' KB';
             return mb.toFixed(1) + ' MB';
         },
 
@@ -319,7 +320,7 @@
             
             if (!State.currentFiles || State.currentFiles.length === 0) {
                 const li = document.createElement('li');
-                li.textContent = 'No audio files found';
+                li.textContent = 'No audio or image files found';
                 li.style.color = '#999';
                 li.style.cursor = 'default';
                 list.appendChild(li);
@@ -385,6 +386,14 @@
                 
                 li.appendChild(fileInfo);
                 
+                // Images (cover.jpg / folder.png ...) have no play button
+                if (file.type === 'image' || Icons.isImage(file.name)) {
+                    li.classList.add('image-item');
+                    li.onclick = () => this.loadFile(file.path, li);
+                    list.appendChild(li);
+                    return;
+                }
+                
                 const playButton = document.createElement('div');
                 playButton.className = 'play-button';
                 playButton.innerHTML = '<span class="play-icon">▶</span><span class="pause-icon">❚❚</span><span class="play-spinner"></span>';
@@ -413,11 +422,156 @@
         },
 
         /**
+         * Show an image file (cover.jpg / folder.png ...) in the third panel:
+         * dimensions + size, a preview, and "Rename to folder.jpg"
+         */
+        async showImage(filepath, listItem) {
+            const requestId = ++State.loadFileRequestId;
+            AudioPlayer.stopPlayback();
+            if (State.loadFileDebounceTimer) {
+                clearTimeout(State.loadFileDebounceTimer);
+                State.loadFileDebounceTimer = null;
+            }
+            if (listItem) selectFileItemCallback(listItem);
+
+            State.currentFile = null;
+            State.currentImage = filepath;
+            State.originalFilename = null;
+            document.getElementById('no-file-message').style.display = 'none';
+            document.getElementById('metadata-section').style.display = 'none';
+            const section = document.getElementById('image-section');
+            section.style.display = 'block';
+
+            const name = filepath.split('/').pop();
+            document.getElementById('image-filename').textContent = name;
+            const props = document.getElementById('image-props');
+            const img = document.getElementById('image-preview');
+            const status = document.getElementById('image-status');
+            const renameBtn = document.getElementById('image-rename-btn');
+            props.textContent = 'Loading...';
+            status.textContent = '';
+            status.className = 'image-status';
+            renameBtn.style.display = 'none';
+            img.removeAttribute('src');
+
+            const enc = filepath.split('/').map(encodeURIComponent).join('/');
+            try {
+                const res = await fetch(`/image-info/${enc}`, { credentials: 'same-origin' });
+                const info = await res.json();
+                if (requestId !== State.loadFileRequestId) return;
+                if (!res.ok) throw new Error(info.error || 'Could not read image');
+                props.textContent = `${info.width} × ${info.height} px · ${this.formatSizeShort(info.size)}` +
+                    (info.format ? ` · ${info.format}` : '');
+                img.src = `/image/${enc}?v=${info.mtime}-${info.size}`;
+                img.alt = name;
+                const target = name.toLowerCase().endsWith('.png') ? 'folder.png' : 'folder.jpg';
+                if (name !== target) {
+                    renameBtn.textContent = `Rename to ${target}`;
+                    renameBtn.dataset.target = target;
+                    renameBtn.style.display = '';
+                }
+            } catch (err) {
+                if (requestId !== State.loadFileRequestId) return;
+                props.textContent = '';
+                status.textContent = err.message || 'Could not read image';
+                status.className = 'image-status error';
+            }
+            if (window.MetadataRemote.UI.MobileLayout) window.MetadataRemote.UI.MobileLayout.updateCrumb();
+        },
+
+        hideImage() {
+            State.currentImage = null;
+            const section = document.getElementById('image-section');
+            if (section) section.style.display = 'none';
+        },
+
+        /** Rename the image shown in the third panel to folder.jpg / folder.png */
+        async renameImageToFolder(overwrite = false) {
+            const path = State.currentImage;
+            if (!path) return;
+            const status = document.getElementById('image-status');
+            const btn = document.getElementById('image-rename-btn');
+            btn.disabled = true;
+            try {
+                const res = await fetch('/rename-image-to-folder', {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ path, overwrite })
+                });
+                const data = await res.json();
+                if (res.status === 409 && data.status === 'exists') {
+                    btn.disabled = false;
+                    if (confirm(`${data.name} already exists in this folder. Replace it?`)) {
+                        return this.renameImageToFolder(true);
+                    }
+                    return;
+                }
+                if (!res.ok) throw new Error(data.error || 'Rename failed');
+                await this.loadFiles(State.currentPath);
+                const li = this.findListItem(data.path);
+                await this.showImage(data.path, li);
+                const st = document.getElementById('image-status');
+                st.textContent = `Renamed to ${data.path.split('/').pop()}`;
+                st.className = 'image-status success';
+            } catch (err) {
+                status.textContent = err.message || 'Rename failed';
+                status.className = 'image-status error';
+            }
+            btn.disabled = false;
+        },
+
+        findListItem(path) {
+            return Array.from(document.querySelectorAll('#file-list li[data-filepath]'))
+                .find(li => li.dataset.filepath === path) || null;
+        },
+
+        /** Upload one image (jpg / png) into the current folder; same name = overwrite */
+        async uploadImage(event) {
+            const input = event.target;
+            const file = input.files && input.files[0];
+            input.value = '';
+            if (!file) return;
+            if (!State.currentPath && State.currentPath !== '') return;
+            if (!/\.(jpe?g|png)$/i.test(file.name)) {
+                UIUtils.showStatus('Only .jpg, .jpeg and .png images can be uploaded', 'error');
+                return;
+            }
+            const btn = document.getElementById('files-upload-btn');
+            if (btn) btn.classList.add('busy');
+            try {
+                const form = new FormData();
+                form.append('folderPath', State.currentPath);
+                form.append('file', file);
+                const res = await fetch('/upload-image', { method: 'POST', credentials: 'same-origin', body: form });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+                await this.loadFiles(State.currentPath);
+                const li = this.findListItem(data.path);
+                await this.showImage(data.path, li);
+                if (window.MetadataRemote.UI.MobileLayout) window.MetadataRemote.UI.MobileLayout.setTab('tags');
+                const st = document.getElementById('image-status');
+                st.textContent = data.overwritten ? `Uploaded (replaced the existing ${file.name})` : 'Uploaded';
+                st.className = 'image-status success';
+            } catch (err) {
+                console.error('Upload error:', err);
+                alert(err.message || 'Upload failed');
+            } finally {
+                if (btn) btn.classList.remove('busy');
+            }
+        },
+
+        /**
          * Load metadata for a specific file
          * @param {string} filepath - Path to the file
          * @param {HTMLElement} listItem - The list item element
          */
         async loadFile(filepath, listItem) {
+            // Images get their own view in the third panel
+            if (window.MetadataRemote.UI.Icons.isImage(filepath)) {
+                return this.showImage(filepath, listItem);
+            }
+            this.hideImage();
+            
             // Increment request ID to track this as the latest request
             const requestId = ++State.loadFileRequestId;
             

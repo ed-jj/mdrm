@@ -1605,6 +1605,9 @@
             const bar = document.getElementById('delete-selected-bar');
             if (!bar) return;
             const count = this.selectedFieldIds().length;
+            // No extended fields = nothing to tick: hide the button
+            const boxes = document.querySelectorAll('#dynamic-fields-container .field-select').length;
+            bar.style.display = boxes > 0 ? '' : 'none';
             const btn = bar.querySelector('.delete-selected-btn');
             if (btn) btn.disabled = count === 0;
             const countEl = document.getElementById('delete-selected-count');

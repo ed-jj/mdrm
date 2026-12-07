@@ -1,6 +1,6 @@
 {
-  "name": "Metadata Remote",
-  "short_name": "mdrm",
+  "name": "tag.toolbox",
+  "short_name": "tag.toolbox",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#111318",
