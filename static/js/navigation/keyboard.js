@@ -613,6 +613,7 @@
                 '.replaygain-btn',
                 '.dr-btn',
                 '.spectrogram-btn',
+                '.rename-files-btn',
                 '.convert-btn',
                 '.convert-choice .inline-choice-btn',
                 '.upload-btn',

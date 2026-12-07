@@ -400,9 +400,12 @@
                         }, 100);
                     } else if (currentFileBefore) {
                         // For non-rename actions, just reload the current file
-                        const listItem = document.querySelector(`#file-list li[data-filepath="${currentFileBefore}"]`);
+                        // (batch renames move it: follow it to its new name)
+                        const fileNow = (result.pathMap && result.pathMap[currentFileBefore]) || currentFileBefore;
+                        const listItem = Array.from(document.querySelectorAll('#file-list li[data-filepath]'))
+                            .find(li => li.dataset.filepath === fileNow);
                         if (listItem) {
-                            await loadFileCallback(currentFileBefore, listItem);
+                            await loadFileCallback(fileNow, listItem);
                         }
                     }
                     
@@ -489,9 +492,12 @@
                         }, 100);
                     } else if (currentFileBefore) {
                         // For non-rename actions, just reload the current file
-                        const listItem = document.querySelector(`#file-list li[data-filepath="${currentFileBefore}"]`);
+                        // (batch renames move it: follow it to its new name)
+                        const fileNow = (result.pathMap && result.pathMap[currentFileBefore]) || currentFileBefore;
+                        const listItem = Array.from(document.querySelectorAll('#file-list li[data-filepath]'))
+                            .find(li => li.dataset.filepath === fileNow);
                         if (listItem) {
-                            await loadFileCallback(currentFileBefore, listItem);
+                            await loadFileCallback(fileNow, listItem);
                         }
                     }
                     

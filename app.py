@@ -54,7 +54,8 @@ from core.history import (
     create_metadata_action, create_batch_metadata_action,
     create_album_art_action, create_delete_field_action,
     create_field_creation_action, create_batch_field_creation_action,
-    create_batch_delete_field_action, create_batch_album_art_action
+    create_batch_delete_field_action, create_batch_album_art_action,
+    create_batch_rename_action
 )
 
 from core.inference import inference_engine
@@ -70,7 +71,7 @@ from core.album_art.manager import (
     prepare_batch_album_art_change, record_batch_album_art_history
 )
 from core.batch.processor import process_folder_files
-from core import replaygain, spectrogram, dynamic_range, convert
+from core import replaygain, spectrogram, dynamic_range, convert, renamer
 
 app = Flask(__name__)
 
@@ -321,6 +322,119 @@ def get_tree(subpath=''):
         logger.error(f"Error building tree: {e}")
         return jsonify({'error': str(e)}), 500
 
+
+# ---------- Images in album folders (cover.jpg / folder.png ...) ----------
+
+IMAGE_EXTENSIONS = ('.jpg', '.jpeg', '.png')
+
+def _image_path(rel):
+    path = validate_path(os.path.join(MUSIC_DIR, rel))
+    if not path.lower().endswith(IMAGE_EXTENSIONS):
+        raise ValueError('Not an image')
+    if not os.path.isfile(path):
+        raise FileNotFoundError(rel)
+    return path
+
+@app.route('/image/<path:filepath>')
+def get_image(filepath):
+    """Serve an image file from a music folder"""
+    try:
+        path = _image_path(filepath)
+        return send_file(path, max_age=0)
+    except FileNotFoundError:
+        return 'Not found', 404
+    except ValueError:
+        return 'Invalid path', 403
+
+@app.route('/image-info/<path:filepath>')
+def get_image_info(filepath):
+    """Dimensions, size and format of an image file"""
+    try:
+        path = _image_path(filepath)
+        from PIL import Image
+        with Image.open(path) as img:
+            width, height = img.size
+            fmt = img.format or ''
+        st = os.stat(path)
+        return jsonify({'status': 'success', 'name': os.path.basename(path), 'path': filepath,
+                        'width': width, 'height': height, 'format': fmt,
+                        'size': st.st_size, 'mtime': int(st.st_mtime)})
+    except FileNotFoundError:
+        return jsonify({'error': 'File not found'}), 404
+    except ValueError:
+        return jsonify({'error': 'Invalid path'}), 403
+    except Exception as e:
+        logger.error(f"Error reading image {filepath}: {e}")
+        return jsonify({'error': f'Could not read image: {e}'}), 500
+
+def _folder_image_name(path):
+    ext = os.path.splitext(path)[1].lower()
+    return 'folder.png' if ext == '.png' else 'folder.jpg'
+
+@app.route('/upload-image', methods=['POST'])
+def upload_image():
+    """Upload one image (jpg/png) into a music folder; a file with the same name is overwritten"""
+    try:
+        folder_rel = request.form.get('folderPath', '')
+        upload = request.files.get('file')
+        abs_folder = validate_path(os.path.join(MUSIC_DIR, folder_rel))
+        if not os.path.isdir(abs_folder):
+            return jsonify({'error': 'Folder not found'}), 404
+        if not upload or not upload.filename:
+            return jsonify({'error': 'No file'}), 400
+        name = os.path.basename(upload.filename.replace('\\', '/')).strip()
+        name = re.sub(r'[?:/\\*"<>|\x00-\x1f]', '_', name)
+        if not name or name.startswith('.') or not name.lower().endswith(IMAGE_EXTENSIONS):
+            return jsonify({'error': 'Only .jpg, .jpeg and .png images can be uploaded'}), 400
+
+        from PIL import Image
+        data = upload.read()
+        try:
+            import io
+            with Image.open(io.BytesIO(data)) as img:
+                img.verify()
+                if (img.format or '').upper() not in ('JPEG', 'PNG'):
+                    return jsonify({'error': 'The file is not a JPEG or PNG image'}), 400
+        except Exception:
+            return jsonify({'error': 'The file is not a valid image'}), 400
+
+        dest = validate_path(os.path.join(abs_folder, name))
+        existed = os.path.exists(dest)
+        tmp = os.path.join(abs_folder, f'.mdrm-upload-{uuid.uuid4().hex}')
+        with open(tmp, 'wb') as fh:
+            fh.write(data)
+        os.replace(tmp, dest)
+        fix_file_ownership(dest)
+        return jsonify({'status': 'success', 'path': os.path.relpath(dest, MUSIC_DIR),
+                        'overwritten': existed})
+    except ValueError:
+        return jsonify({'error': 'Invalid path'}), 403
+    except Exception as e:
+        logger.error(f"Error uploading image: {e}")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/rename-image-to-folder', methods=['POST'])
+def rename_image_to_folder():
+    """Rename an image to folder.jpg / folder.png (overwrite only when asked)"""
+    try:
+        data = request.json or {}
+        path = _image_path(data.get('path', ''))
+        dest = os.path.join(os.path.dirname(path), _folder_image_name(path))
+        if os.path.normcase(dest) == os.path.normcase(path):
+            return jsonify({'status': 'success', 'path': os.path.relpath(dest, MUSIC_DIR)})
+        if os.path.exists(dest) and not data.get('overwrite'):
+            return jsonify({'status': 'exists', 'name': os.path.basename(dest)}), 409
+        os.replace(path, dest)
+        fix_file_ownership(dest)
+        return jsonify({'status': 'success', 'path': os.path.relpath(dest, MUSIC_DIR)})
+    except FileNotFoundError:
+        return jsonify({'error': 'File not found'}), 404
+    except ValueError:
+        return jsonify({'error': 'Invalid path'}), 403
+    except Exception as e:
+        logger.error(f"Error renaming image: {e}")
+        return jsonify({'error': str(e)}), 500
+
 @app.route('/files/<path:folder_path>')
 def get_files(folder_path):
     """Get audio files in the specified folder only"""
@@ -339,7 +453,8 @@ def get_files(folder_path):
                 continue
                 
             file_path = os.path.join(current_path, filename)
-            if os.path.isfile(file_path) and filename.lower().endswith(AUDIO_EXTENSIONS):
+            is_image = filename.lower().endswith(IMAGE_EXTENSIONS)
+            if os.path.isfile(file_path) and (filename.lower().endswith(AUDIO_EXTENSIONS) or is_image):
                 rel_path = os.path.relpath(file_path, MUSIC_DIR)
                 
                 # Get file stats for date and size
@@ -357,7 +472,8 @@ def get_files(folder_path):
                     'path': rel_path,
                     'folder': '.',  # All files are in the current folder
                     'date': file_date,
-                    'size': file_size
+                    'size': file_size,
+                    'type': 'image' if is_image else 'audio'
                 })
         
         return jsonify({'files': files})
@@ -1496,6 +1612,85 @@ def replaygain_status(job_id):
 # HISTORY ENDPOINTS
 # =================
 
+
+# ---------- Rename files from tags ----------
+
+def _rename_read_tags(path):
+    tags = read_metadata(path)
+    disc_total = mutagen_handler.get_panel_fields(path).get('DISCTOTAL', {}).get('value', '')
+    return tags, disc_total
+
+def _rename_folder_from_request():
+    data = request.json or {}
+    folder_rel = data.get('folderPath', '')
+    abs_folder = validate_path(os.path.join(MUSIC_DIR, folder_rel))
+    if not os.path.isdir(abs_folder):
+        raise FileNotFoundError(folder_rel)
+    return folder_rel, abs_folder
+
+@app.route('/rename-from-tags/preview', methods=['POST'])
+def rename_from_tags_preview():
+    """Proposed names for every audio file in a folder: [disc.]NN. Artist - Title"""
+    try:
+        _, abs_folder = _rename_folder_from_request()
+        rows = renamer.plan(list_folder_audio_files(abs_folder), _rename_read_tags)
+        return jsonify({'status': 'success', 'files': [
+            {'path': os.path.relpath(r['path'], MUSIC_DIR), 'old': r['old'], 'new': r['new'],
+             'status': r['status'], 'error': r.get('error')} for r in rows]})
+    except FileNotFoundError:
+        return jsonify({'error': 'Folder not found'}), 404
+    except ValueError:
+        return jsonify({'error': 'Invalid path'}), 403
+    except Exception as e:
+        logger.error(f"Error previewing rename: {e}")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/rename-from-tags', methods=['POST'])
+def rename_from_tags():
+    """Rename every audio file in a folder from its tags (undoable)"""
+    try:
+        folder_rel, abs_folder = _rename_folder_from_request()
+        rows = renamer.plan(list_folder_audio_files(abs_folder), _rename_read_tags)
+        pairs = [(r['path'], os.path.join(abs_folder, r['new'])) for r in rows if r['status'] == 'rename']
+        skipped = [f"{r['old']}: {r.get('error')}" for r in rows if r['status'] in ('conflict', 'error')]
+        if not pairs:
+            return jsonify({'status': 'success', 'renamed': 0, 'pathMap': {}, 'errors': skipped})
+
+        done, errors = renamer.rename_all(pairs)
+        for old, new in done:
+            fix_file_ownership(new)
+            history.update_file_references(old, new)
+        if done:
+            history.add_action(create_batch_rename_action(abs_folder, done))
+
+        return jsonify({
+            'status': 'success' if not errors else ('partial' if done else 'error'),
+            'renamed': len(done),
+            'pathMap': {os.path.relpath(o, MUSIC_DIR): os.path.relpath(n, MUSIC_DIR) for o, n in done},
+            'errors': skipped + errors
+        })
+    except FileNotFoundError:
+        return jsonify({'error': 'Folder not found'}), 404
+    except ValueError:
+        return jsonify({'error': 'Invalid path'}), 403
+    except Exception as e:
+        logger.error(f"Error renaming from tags: {e}")
+        return jsonify({'error': str(e)}), 500
+
+def _undo_redo_batch_rename(action, to_values):
+    """Move each file of a BATCH_RENAME action to the path in to_values. Returns (count, errors, pathMap)."""
+    pairs = []
+    for key in list(action.files):
+        target = to_values.get(key)
+        if target and target != key:
+            pairs.append((key, target))
+    done, errors = renamer.rename_all(pairs)
+    for old, new in done:
+        fix_file_ownership(new)
+        history.update_file_references(old, new)
+    path_map = {os.path.relpath(o, MUSIC_DIR): os.path.relpath(n, MUSIC_DIR) for o, n in done}
+    return len(done), errors, path_map
+
 @app.route('/history')
 def get_history():
     """Get all editing history"""
@@ -1631,6 +1826,11 @@ def undo_action(action_id):
                 except Exception as e:
                     errors.append(f"{os.path.basename(filepath)}: {str(e)}")
 
+        elif action.action_type == ActionType.BATCH_RENAME:
+            n, errs, path_map = _undo_redo_batch_rename(action, action.old_values)
+            files_updated += n
+            errors.extend(errs)
+
         # Mark as undone
         action.is_undone = True
         
@@ -1639,6 +1839,8 @@ def undo_action(action_id):
             'filesUpdated': files_updated,
             'action': action.to_dict()
         }
+        if action.action_type == ActionType.BATCH_RENAME:
+            response_data['pathMap'] = path_map
         
         if files_updated == 0:
             response_data['status'] = 'error'
@@ -1796,6 +1998,11 @@ def redo_action(action_id):
                 except Exception as e:
                     errors.append(f"{os.path.basename(filepath)}: {str(e)}")
 
+        elif action.action_type == ActionType.BATCH_RENAME:
+            n, errs, path_map = _undo_redo_batch_rename(action, action.new_values)
+            files_updated += n
+            errors.extend(errs)
+
         # Mark as not undone
         action.is_undone = False
         
@@ -1804,6 +2011,8 @@ def redo_action(action_id):
             'filesUpdated': files_updated,
             'action': action.to_dict()
         }
+        if action.action_type == ActionType.BATCH_RENAME:
+            response_data['pathMap'] = path_map
         
         if files_updated == 0:
             response_data['status'] = 'error'

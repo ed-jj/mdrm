@@ -39,8 +39,9 @@
     }
 
     function currentIndex(items) {
-        if (!State.currentFile) return -1;
-        return items.findIndex(li => li.dataset.filepath === State.currentFile);
+        const current = State.currentFile || State.currentImage;
+        if (!current) return -1;
+        return items.findIndex(li => li.dataset.filepath === current);
     }
 
     /**

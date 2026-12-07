@@ -47,6 +47,7 @@ class ActionType(Enum):
     BATCH_DELETE_FIELD = "batch_delete_field"
     CREATE_FIELD = "create_field"
     BATCH_CREATE_FIELD = "batch_create_field"
+    BATCH_RENAME = "batch_rename"
 
 @dataclass
 class HistoryAction:
@@ -89,6 +90,16 @@ class HistoryAction:
                     'new_value': self.new_values.get(filepath, '')
                 }
                 details['changes'].append(change)
+            if len(self.files) > 10:
+                details['more_files'] = len(self.files) - 10
+        elif self.action_type == ActionType.BATCH_RENAME:
+            details['changes'] = []
+            for filepath in self.files[:10]:
+                details['changes'].append({
+                    'file': '',
+                    'old_value': os.path.basename(self.old_values.get(filepath, '')),
+                    'new_value': os.path.basename(self.new_values.get(filepath, ''))
+                })
             if len(self.files) > 10:
                 details['more_files'] = len(self.files) - 10
         elif self.action_type in [ActionType.ALBUM_ART_CHANGE, ActionType.ALBUM_ART_DELETE, ActionType.BATCH_ALBUM_ART]:
@@ -434,6 +445,23 @@ def create_batch_delete_field_action(folder_path: str, field_id: str,
         old_values=old_values,
         new_values={filepath: None for filepath in files},
         description=description
+    )
+
+def create_batch_rename_action(folder_path: str, renames: List[Tuple[str, str]]) -> HistoryAction:
+    """
+    History action for renaming files from their tags. Keys are the files' current
+    paths (kept up to date by update_file_references); values hold the old / new paths.
+    """
+    folder_name = os.path.basename(folder_path) or "root"
+    return HistoryAction(
+        id=str(uuid.uuid4()),
+        timestamp=time.time(),
+        action_type=ActionType.BATCH_RENAME,
+        files=[new for _, new in renames],
+        field=None,
+        old_values={new: old for old, new in renames},
+        new_values={new: new for _, new in renames},
+        description=f"Renamed {len(renames)} files from tags in \"{folder_name}\""
     )
 
 # Global history instance
