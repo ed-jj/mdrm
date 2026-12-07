@@ -178,6 +178,35 @@
          * @param {number} bytes - Size in bytes
          * @returns {string} Formatted size
          */
+        /**
+         * Size in MB/GB for the folder total and file details line (e.g. "63.6 MB", "352 MB", "1.4 GB")
+         */
+        formatSizeShort(bytes) {
+            if (!bytes) return '0 MB';
+            const mb = bytes / (1000 * 1000);
+            if (mb >= 1000) return (mb / 1000).toFixed(1) + ' GB';
+            if (mb >= 100) return Math.round(mb) + ' MB';
+            return mb.toFixed(1) + ' MB';
+        },
+
+        /** "(14 - 352 MB)" */
+        fileCountLabel(files) {
+            const total = files.reduce((sum, f) => sum + (f.size || 0), 0);
+            return `(${files.length} - ${this.formatSizeShort(total)})`;
+        },
+
+        /** "24 bits / 96 kHz / FLAC / 63.6 MB" (bitrate instead of bits for lossy files) */
+        audioPropsLabel(props) {
+            if (!props) return '';
+            const parts = [];
+            if (props.bits) parts.push(`${props.bits} bits`);
+            else if (props.bitrate) parts.push(`${Math.round(props.bitrate / 1000)} kbps`);
+            if (props.sample_rate) parts.push(`${parseFloat((props.sample_rate / 1000).toFixed(1))} kHz`);
+            if (props.format) parts.push(props.format);
+            if (props.size) parts.push(this.formatSizeShort(props.size));
+            return parts.join(' / ');
+        },
+
         formatFileSize(bytes) {
             if (bytes === 0) return '0 B';
             const k = 1024;
@@ -214,7 +243,7 @@
                 State.currentFiles = data.files;
                 
                 // Update count before filtering
-                document.getElementById('file-count').textContent = `(${data.files.length})`;
+                document.getElementById('file-count').textContent = this.fileCountLabel(data.files);
                 
                 // Render the file list (which will apply filtering and sorting)
                 this.renderFileList();
@@ -308,7 +337,7 @@
             }
             
             // Update file count to show filtered count
-            document.getElementById('file-count').textContent = `(${filteredFiles.length})`;
+            document.getElementById('file-count').textContent = this.fileCountLabel(filteredFiles);
             
             // Apply sorting
             const sortedFiles = this.sortFiles(filteredFiles);
@@ -322,9 +351,8 @@
                 fileInfo.className = 'file-info';
                 
                 const nameDiv = document.createElement('div');
-                const formatEmoji = UIUtils.getFormatEmoji(file.name);
-                const musicIcon = document.createTextNode(formatEmoji + ' ');
-                nameDiv.appendChild(musicIcon);
+                const Icons = window.MetadataRemote.UI.Icons;
+                nameDiv.insertAdjacentHTML('beforeend', Icons.svg(Icons.forFile(file.name), 'md-icon file-icon'));
                 nameDiv.appendChild(document.createTextNode(file.name));
                 
                 // Add format badge
@@ -419,6 +447,8 @@
             State.currentFile = filepath;
             State.originalFilename = filepath.split('/').pop();
             document.getElementById('current-filename').textContent = State.originalFilename;
+            const propsLine = document.getElementById('file-props');
+            if (propsLine) propsLine.textContent = '';
             document.getElementById('no-file-message').style.display = 'none';
             document.getElementById('metadata-section').style.display = 'block';
             
@@ -452,6 +482,13 @@
                     // A newer request has been made, discard this response
                     return;
                 }
+                    if (propsLine) propsLine.textContent = this.audioPropsLabel(data.audio_props);
+                    // Convert 16/44.1 is for FLAC only
+                    const convertBtn = document.querySelector('.convert-btn');
+                    if (convertBtn) {
+                        const isFlac = filepath.toLowerCase().endsWith('.flac');
+                        convertBtn.style.display = isFlac ? '' : 'none';
+                    }
                     State.originalMetadata = {
                         title: data.title || '',
                         artist: data.artist || '',
@@ -529,7 +566,11 @@
                     }
                 }
                 
-                // Handle album art
+                // Handle album art (close any open "delete from file / folder" / convert choice)
+                ['delete-art-choice', 'convert-choice', 'delete-selected-choice'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.style.display = 'none';
+                });
                 const artDisplay = document.getElementById('art-display');
                 const deleteBtn = document.querySelector('.delete-art-btn');
                 const saveImageBtn = document.querySelector('.save-image-btn');

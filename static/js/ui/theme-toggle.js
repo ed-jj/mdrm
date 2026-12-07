@@ -18,168 +18,120 @@
 
 /**
  * Theme Toggle Module
- * Manages dark/light theme switching with session persistence
+ * Follows the system light/dark setting automatically. The toggle in the header
+ * is a manual override (remembered in localStorage); flipping it back to match
+ * the system clears the override so the app follows the system again.
  */
 
 (function() {
     'use strict';
     
-    // Create namespace
     window.MetadataRemote = window.MetadataRemote || {};
     window.MetadataRemote.UI = window.MetadataRemote.UI || {};
     
     const ThemeToggle = {
-        // Constants
         STORAGE_KEY: 'metadataRemote.theme',
         DARK_THEME: 'dark',
         LIGHT_THEME: 'light',
         
-        // State
         currentTheme: null,
-        toggleElement: null,
         checkboxElement: null,
+        media: null,
         isInitialized: false,
         
-        /**
-         * Initialize the theme toggle module
-         */
         init() {
-            // Prevent double initialization
-            if (this.isInitialized) {
-                return;
-            }
-            
+            if (this.isInitialized) return;
             this.isInitialized = true;
             
-            // Get DOM elements
-            this.toggleElement = document.querySelector('.theme-toggle');
             this.checkboxElement = document.getElementById('theme-switch');
+            this.media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+            this.currentTheme = this.getOverride() || this.systemTheme();
             
-            if (!this.checkboxElement) {
-                console.error('Theme toggle checkbox not found');
-                return;
-            }
-            
-            // Load saved theme or default to dark
-            this.loadTheme();
-            
-            // Set up event listeners
             this.setupEventListeners();
-            
-            // Apply theme
             this.applyTheme();
         },
         
-        /**
-         * Load theme from session storage
-         */
-        loadTheme() {
+        systemTheme() {
+            return this.media && this.media.matches ? this.LIGHT_THEME : this.DARK_THEME;
+        },
+        
+        getOverride() {
             try {
-                const savedTheme = sessionStorage.getItem(this.STORAGE_KEY);
-                this.currentTheme = savedTheme || this.DARK_THEME;
+                const v = localStorage.getItem(this.STORAGE_KEY);
+                return v === this.LIGHT_THEME || v === this.DARK_THEME ? v : null;
             } catch (e) {
-                // Fallback if sessionStorage is not available
-                this.currentTheme = this.DARK_THEME;
+                return null;
             }
         },
         
-        /**
-         * Save theme to session storage
-         */
-        saveTheme() {
+        setOverride(theme) {
             try {
-                sessionStorage.setItem(this.STORAGE_KEY, this.currentTheme);
-            } catch (e) {
-                // Fail silently if sessionStorage is not available
-                console.warn('Unable to save theme preference:', e);
-            }
+                if (theme === null) localStorage.removeItem(this.STORAGE_KEY);
+                else localStorage.setItem(this.STORAGE_KEY, theme);
+            } catch (e) { /* storage unavailable: theme just won't be remembered */ }
         },
         
-        /**
-         * Apply the current theme to the document
-         */
         applyTheme() {
             const root = document.documentElement;
+            const light = this.currentTheme === this.LIGHT_THEME;
+            if (light) root.setAttribute('data-theme', 'light');
+            else root.removeAttribute('data-theme');
             
-            
-            // Apply theme
-            if (this.currentTheme === this.LIGHT_THEME) {
-                root.setAttribute('data-theme', 'light');
-                this.checkboxElement.checked = true;
-                this.checkboxElement.setAttribute('aria-checked', 'true');
-            } else {
-                root.removeAttribute('data-theme');
-                this.checkboxElement.checked = false;
-                this.checkboxElement.setAttribute('aria-checked', 'false');
+            if (this.checkboxElement) {
+                this.checkboxElement.checked = light;
+                this.checkboxElement.setAttribute('aria-checked', light ? 'true' : 'false');
             }
+            const meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', light ? '#F9F9FF' : '#111318');
             
-            // Update logo
-            const logo = document.getElementById('app-logo');
-            if (logo) {
-                const logoPath = this.currentTheme === this.LIGHT_THEME ? 
-                    '/static/mdrm-logo-light-theme.png' : 
-                    '/static/mdrm-logo-dark-theme.png';
-                logo.src = logoPath;
-            }
-            
-            // Update state
             if (window.MetadataRemote.State) {
                 window.MetadataRemote.State.currentTheme = this.currentTheme;
             }
-            
         },
         
-        /**
-         * Toggle between dark and light themes
-         */
         toggleTheme() {
-            
-            // Switch theme
-            this.currentTheme = this.currentTheme === this.DARK_THEME ? 
-                              this.LIGHT_THEME : this.DARK_THEME;
-            
-            // Save and apply
-            this.saveTheme();
+            this.currentTheme = this.currentTheme === this.DARK_THEME ? this.LIGHT_THEME : this.DARK_THEME;
+            // Matching the system again = back to automatic
+            this.setOverride(this.currentTheme === this.systemTheme() ? null : this.currentTheme);
             this.applyTheme();
-            
-            // Emit custom event
-            const event = new CustomEvent('themeChanged', {
-                detail: { theme: this.currentTheme }
-            });
-            document.dispatchEvent(event);
+            document.dispatchEvent(new CustomEvent('themeChanged', { detail: { theme: this.currentTheme } }));
         },
         
-        /**
-         * Set up event listeners
-         */
         setupEventListeners() {
-            // Checkbox change event
-            this.checkboxElement.addEventListener('change', () => {
-                this.toggleTheme();
-            });
+            if (this.checkboxElement) {
+                this.checkboxElement.addEventListener('change', () => this.toggleTheme());
+            }
             
             // Keyboard shortcut (Alt+T / Option+T on Mac)
             document.addEventListener('keydown', (e) => {
-                // On some systems (particularly Mac), the Option/Alt key might be reported as metaKey
-                const isAltT = (e.altKey || e.metaKey) && e.key.toLowerCase() === 't' && 
-                              !e.ctrlKey && !e.shiftKey;
-                
+                const isAltT = (e.altKey || e.metaKey) && e.key.toLowerCase() === 't' && !e.ctrlKey && !e.shiftKey;
                 if (isAltT) {
                     e.preventDefault();
                     this.toggleTheme();
                 }
             });
             
-            // Handle theme change in other tabs/windows
+            // System switched light/dark: follow it unless the user overrode it
+            if (this.media) {
+                const onChange = () => {
+                    if (!this.getOverride()) {
+                        this.currentTheme = this.systemTheme();
+                        this.applyTheme();
+                    }
+                };
+                if (this.media.addEventListener) this.media.addEventListener('change', onChange);
+                else if (this.media.addListener) this.media.addListener(onChange);
+            }
+            
+            // Override changed in another tab
             window.addEventListener('storage', (e) => {
-                if (e.key === this.STORAGE_KEY && e.newValue) {
-                    this.currentTheme = e.newValue;
+                if (e.key === this.STORAGE_KEY) {
+                    this.currentTheme = this.getOverride() || this.systemTheme();
                     this.applyTheme();
                 }
             });
         }
     };
     
-    // Export to namespace
     window.MetadataRemote.UI.ThemeToggle = ThemeToggle;
 })();

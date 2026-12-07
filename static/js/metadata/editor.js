@@ -112,6 +112,21 @@
         return false;
     }
 
+    // ReplayGain and Dynamic Range tags are shown in their own "Audio properties" section
+    const AUDIO_PROPERTY_ORDER = [
+        'replaygain_track_gain', 'replaygain_track_peak',
+        'replaygain_album_gain', 'replaygain_album_peak',
+        'dynamic range', 'album dynamic range'
+    ];
+    function audioPropertyName(fieldId) {
+        const name = String(fieldId)
+            .replace(/^TXXX:/i, '')
+            .replace(/^----:com\.apple\.iTunes:/i, '')
+            .replace(/^WM\//i, '')
+            .toLowerCase();
+        return AUDIO_PROPERTY_ORDER.includes(name) ? name : null;
+    }
+
     function clearConfirmationLayout() {
         document.querySelectorAll('.has-confirmation-ui').forEach(el => el.classList.remove('has-confirmation-ui'));
     }
@@ -234,6 +249,24 @@
                 });
             }
             
+            // Ticking tags in Extended metadata fields updates "Delete selected tags (n)"
+            document.addEventListener('change', (e) => {
+                if (e.target.classList && e.target.classList.contains('field-select')) {
+                    this.updateDeleteSelectedBar();
+                }
+            });
+
+            // Audio properties toggle: keyboard
+            const audioToggle = document.querySelector('.audio-fields-toggle');
+            if (audioToggle) {
+                audioToggle.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        this.toggleAudioFields();
+                    }
+                });
+            }
+
             // Add real-time validation for new field name input
             const newFieldNameInput = document.getElementById('new-field-name');
             if (newFieldNameInput) {
@@ -1231,11 +1264,17 @@
             this.renderStandardFields(metadata);
             
             const dynamicFieldsContainer = document.getElementById('dynamic-fields-container');
+            const audioFieldsContainer = document.getElementById('audio-fields-container');
             
             // Clear existing dynamic fields
             if (dynamicFieldsContainer) {
                 dynamicFieldsContainer.innerHTML = '';
             }
+            if (audioFieldsContainer) {
+                audioFieldsContainer.innerHTML = '';
+            }
+            const audioEntries = [];
+            let extendedCount = 0;
             
             // Clear dynamic fields tracking
             dynamicFields.clear();
@@ -1267,19 +1306,33 @@
                     
                     // Skip standard fields (they're already rendered)
                     if (!this.isStandardField(fieldId)) {
-                        this.renderDynamicField(fieldId, fieldInfo, dynamicFieldsContainer);
+                        if (audioPropertyName(fieldId) && audioFieldsContainer) {
+                            audioEntries.push([fieldId, fieldInfo]);
+                        } else {
+                            this.renderDynamicField(fieldId, fieldInfo, dynamicFieldsContainer, true);
+                            extendedCount++;
+                        }
                         dynamicFields.set(fieldId, fieldInfo);
                     }
                 });
             }
+
+            // ReplayGain / DR tags in a fixed order in the Audio properties section
+            audioEntries
+                .sort((a, b) => AUDIO_PROPERTY_ORDER.indexOf(audioPropertyName(a[0])) -
+                                AUDIO_PROPERTY_ORDER.indexOf(audioPropertyName(b[0])))
+                .forEach(([fieldId, fieldInfo]) => this.renderDynamicField(fieldId, fieldInfo, audioFieldsContainer, false));
             
             // New field creator is handled in the template
             
-            // Show extended fields toggle if there are any extended fields
-            const hasExtendedFields = dynamicFields.size > 0;
+            // Show the section toggles only when they have fields
             const extendedToggle = document.querySelector('.extended-fields-toggle');
             if (extendedToggle) {
-                extendedToggle.style.display = hasExtendedFields ? 'flex' : 'none';
+                extendedToggle.style.display = extendedCount > 0 ? 'flex' : 'none';
+            }
+            const audioToggle = document.querySelector('.audio-fields-toggle');
+            if (audioToggle) {
+                audioToggle.style.display = audioEntries.length > 0 ? 'flex' : 'none';
             }
             
             // Update keyboard navigation
@@ -1292,7 +1345,7 @@
          * @param {Object} fieldInfo - Field information
          * @param {HTMLElement} container - Container element
          */
-        renderDynamicField(fieldId, fieldInfo, container) {
+        renderDynamicField(fieldId, fieldInfo, container, selectable = false) {
             // Create a unique safe ID for use in HTML id attributes
             const safeId = 'field_' + Math.random().toString(36).substr(2, 9);
             
@@ -1320,6 +1373,8 @@
                 <div class="form-group-with-button dynamic-field" data-field-id="${escapeHtml(fieldId)}" data-safe-id="${safeId}">
                     <div class="form-group-wrapper">
                         <div class="label-with-delete">
+                            ${selectable ? `<input type="checkbox" class="field-select" data-field-id="${escapeHtml(fieldId)}"
+                                   aria-label="Select ${escapeHtml(fieldInfo.display_name)}" title="Select for Delete selected tags">` : ''}
                             <label for="dynamic-${safeId}">${escapeHtml(fieldInfo.display_name)}</label>
                             <button type="button" class="delete-field-btn" 
                                     data-field-id="${escapeHtml(fieldId)}"
@@ -1472,6 +1527,7 @@
          * Update navigable elements for keyboard navigation
          */
         updateNavigableElements() {
+            this.updateDeleteSelectedBar();
             // Update the keyboard navigation system with new dynamic fields
             const dynamicFieldIds = Array.from(dynamicFields.keys()).map(id => `dynamic-${id}`);
             if (window.MetadataRemote.Navigation && window.MetadataRemote.Navigation.Keyboard) {
@@ -1523,6 +1579,95 @@
             }
         },
         
+        /**
+         * Toggle the Audio properties (ReplayGain / DR) section
+         */
+        toggleAudioFields() {
+            const wrapper = document.getElementById('audio-fields-wrapper');
+            const toggle = document.querySelector('.audio-fields-toggle');
+            const icon = toggle.querySelector('.expand-icon');
+            const open = wrapper.style.display === 'none';
+            wrapper.style.display = open ? 'block' : 'none';
+            toggle.classList.toggle('expanded', open);
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            icon.textContent = open ? '▼' : '▶';
+            this.updateNavigableElements();
+        },
+
+        /** Field IDs ticked in Extended metadata fields */
+        selectedFieldIds() {
+            return Array.from(document.querySelectorAll('#dynamic-fields-container .field-select:checked'))
+                .map(cb => cb.dataset.fieldId);
+        },
+
+        /** Show "Delete selected tags (n)" when at least one tag is ticked */
+        updateDeleteSelectedBar() {
+            const bar = document.getElementById('delete-selected-bar');
+            if (!bar) return;
+            const count = this.selectedFieldIds().length;
+            const btn = bar.querySelector('.delete-selected-btn');
+            if (btn) btn.disabled = count === 0;
+            const countEl = document.getElementById('delete-selected-count');
+            if (countEl) countEl.textContent = count;
+            if (count === 0) this.cancelDeleteSelected();
+        },
+
+        /** Ask whether to delete the ticked tags from this file or the whole folder */
+        showDeleteSelectedChoice() {
+            const choice = document.getElementById('delete-selected-choice');
+            if (!choice || this.selectedFieldIds().length === 0) return;
+            choice.style.display = '';
+            const fileBtn = choice.querySelector('button');
+            if (fileBtn) fileBtn.focus();
+        },
+
+        cancelDeleteSelected() {
+            const choice = document.getElementById('delete-selected-choice');
+            if (choice) choice.style.display = 'none';
+        },
+
+        /**
+         * Delete the ticked tags
+         * @param {'file'|'folder'} scope
+         */
+        async deleteSelected(scope) {
+            const ids = this.selectedFieldIds();
+            if (!State.currentFile || ids.length === 0) return;
+            const folderPath = State.currentFile.substring(0, State.currentFile.lastIndexOf('/'));
+            const bar = document.getElementById('delete-selected-bar');
+            bar.querySelectorAll('button').forEach(b => { b.disabled = true; });
+            UIUtils.showStatus(`Deleting ${ids.length} tag${ids.length === 1 ? '' : 's'}...`, 'success');
+
+            const failed = [];
+            for (const id of ids) {
+                try {
+                    const result = scope === 'folder'
+                        ? await API.deleteFieldFromFolder(folderPath, id)
+                        : await API.deleteMetadataField(State.currentFile, id);
+                    if (!result || (result.status !== 'success' && result.status !== 'partial')) failed.push(id);
+                } catch (err) {
+                    console.error(`Error deleting ${id}:`, err);
+                    failed.push(id);
+                }
+            }
+
+            const where = scope === 'folder' ? 'all files in the folder' : 'this file';
+            const done = ids.length - failed.length;
+            const message = failed.length
+                ? `Deleted ${done} of ${ids.length} tags from ${where} (failed: ${failed.join(', ')})`
+                : `Deleted ${done} tag${done === 1 ? '' : 's'} from ${where}`;
+
+            bar.querySelectorAll('button').forEach(b => { b.disabled = false; });
+            this.cancelDeleteSelected();
+            if (loadHistoryCallback) loadHistoryCallback();
+            if (window.MetadataRemote.Files && window.MetadataRemote.Files.Manager) {
+                await window.MetadataRemote.Files.Manager.loadFile(State.currentFile, State.selectedListItem);
+            }
+            this.updateDeleteSelectedBar();
+            // Shown after the reload, which clears the status line
+            UIUtils.showStatus(message, failed.length ? 'error' : 'success');
+        },
+
         /**
          * Validate custom field name with format awareness
          * @param {string} fieldName - The field name to validate

@@ -32,7 +32,7 @@
     const ButtonStatus = window.MetadataRemote.UI.ButtonStatus;
 
     const POLL_INTERVAL = 700;
-    const DEFAULT_LABEL = 'Calculate ReplayGain (folder)';
+    const DEFAULT_LABEL = 'ReplayGain';
 
     let running = false;
 

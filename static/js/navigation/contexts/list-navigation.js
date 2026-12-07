@@ -433,12 +433,12 @@
                         }
                         children.classList.add('expanded');
                         window.MetadataRemote.State.expandedFolders.add(folderPath);
-                        if (icon) icon.innerHTML = '📂';
+                        if (icon) icon.innerHTML = window.MetadataRemote.UI.Icons.svg('folderOpen');
                     } else {
                         // Collapse
                         children.classList.remove('expanded');
                         window.MetadataRemote.State.expandedFolders.delete(folderPath);
-                        if (icon) icon.innerHTML = '📁';
+                        if (icon) icon.innerHTML = window.MetadataRemote.UI.Icons.svg('folder');
                     }
                     // DO NOT load files, DO NOT move focus - just return
                     return;

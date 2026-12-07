@@ -32,7 +32,7 @@
     const ButtonStatus = window.MetadataRemote.UI.ButtonStatus;
 
     const POLL_INTERVAL = 700;
-    const DEFAULT_LABEL = 'Calculate DR (folder)';
+    const DEFAULT_LABEL = 'DR';
 
     let running = false;
 
