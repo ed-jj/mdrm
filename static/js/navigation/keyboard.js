@@ -613,11 +613,13 @@
                 '.replaygain-btn',
                 '.dr-btn',
                 '.spectrogram-btn',
+                '.convert-btn',
+                '.convert-choice .inline-choice-btn',
                 '.upload-btn',
                 '.save-image-btn',
                 '.apply-folder-btn',
                 '.delete-art-btn',
-                '.delete-art-folder-btn'
+                '.delete-art-choice .inline-choice-btn'
             ];
             
             // Fields in the top section (standard + panel fields), in on-screen order
@@ -644,6 +646,16 @@
                     if (field.id) {
                         navigableElements.push('#' + field.id);
                     }
+                });
+            }
+            navigableElements.push('.delete-selected-btn', '.delete-selected-choice .inline-choice-btn');
+            
+            // Audio properties (ReplayGain + DR tags)
+            navigableElements.push('.audio-fields-toggle');
+            const audioFieldsContainer = document.getElementById('audio-fields-container');
+            if (audioFieldsContainer) {
+                audioFieldsContainer.querySelectorAll('input[data-dynamic="true"], button.oversized-field-button').forEach(field => {
+                    if (field.id) navigableElements.push('#' + field.id);
                 });
             }
             

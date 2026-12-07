@@ -118,16 +118,9 @@
             // Check for audiobook format
             const isAudiobook = ext === 'M4B';
             
-            let badgeHtml = `<span style="
-                font-size: 0.7rem;
-                padding: 0.2rem 0.4rem;
-                border-radius: 4px;
-                background: ${isAudiobook ? 'rgba(139, 92, 246, 0.2)' : (isLossless ? 'rgba(74, 222, 128, 0.2)' : 'rgba(255, 169, 77, 0.2)')};
-                color: ${isAudiobook ? '#8b5cf6' : (isLossless ? '#4ade80' : '#ffa94d')};
-                margin-left: 0.5rem;
-                font-weight: 500;
-            ">${ext}</span>`;
-            
+            const kind = isAudiobook ? 'audiobook' : (isLossless ? 'lossless' : 'lossy');
+            let badgeHtml = `<span class="format-badge ${kind}">${ext}</span>`;
+
             if (hasLimitations) {
                 const limitations = [];
                 if (limitedMetadata.includes(ext)) {
@@ -136,18 +129,9 @@
                 if (noAlbumArt.includes(ext)) {
                     limitations.push('no album art');
                 }
-                
-                badgeHtml += `<span style="
-                    font-size: 0.65rem;
-                    padding: 0.15rem 0.3rem;
-                    border-radius: 4px;
-                    background: rgba(255, 107, 107, 0.2);
-                    color: #ff6b6b;
-                    margin-left: 0.3rem;
-                    font-weight: 400;
-                " title="${limitations.join(', ')}">⚠</span>`;
+                badgeHtml += `<span class="format-badge warning" title="${limitations.join(', ')}">⚠</span>`;
             }
-            
+
             return badgeHtml;
         }
     };

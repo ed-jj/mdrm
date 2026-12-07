@@ -35,6 +35,69 @@
 
     let mediaQuery = null;
     let lastFolderTap = 0;
+    // Browser history: the phone/browser back button steps back through panels and folders
+    let restoring = false;     // true while applying a popstate (don't record it again)
+    let historyDepth = 0;      // entries we pushed on top of the page's first entry
+
+    function historySnapshot() {
+        return {
+            mdrm: true,
+            tab: isMobile() ? currentTab() : null,
+            path: State.currentPath || '',
+            file: State.currentFile || null
+        };
+    }
+
+    /**
+     * Record the current panel/folder in browser history.
+     * @param {boolean} push - new entry (back returns to the previous one) or update in place
+     */
+    function recordHistory(push) {
+        if (restoring || !window.history || !history.replaceState) return;
+        const snap = historySnapshot();
+        const cur = history.state;
+        if (cur && cur.mdrm && cur.tab === snap.tab && cur.path === snap.path) {
+            if (cur.file !== snap.file) history.replaceState(Object.assign({}, snap, { depth: cur.depth }), '');
+            return;
+        }
+        if (push && cur && cur.mdrm) {
+            historyDepth = (cur.depth || 0) + 1;
+            history.pushState(Object.assign({}, snap, { depth: historyDepth }), '');
+        } else {
+            history.replaceState(Object.assign({}, snap, { depth: cur && cur.depth || 0 }), '');
+        }
+    }
+
+    async function restoreHistory(snap) {
+        restoring = true;
+        try {
+            historyDepth = snap.depth || 0;
+            const Manager = window.MetadataRemote.Files && window.MetadataRemote.Files.Manager;
+            if (Manager && snap.path && snap.path !== State.currentPath) {
+                const el = Array.from(document.querySelectorAll('#folder-tree [data-path]'))
+                    .find(node => node.dataset.path === snap.path);
+                if (el) {
+                    if (State.selectedTreeItem) State.selectedTreeItem.classList.remove('selected', 'keyboard-focus');
+                    el.classList.add('selected');
+                    State.selectedTreeItem = el;
+                    el.scrollIntoView({ block: 'nearest' });
+                }
+                await Manager.loadFiles(snap.path);
+            }
+            if (Manager && snap.file && snap.file !== State.currentFile) {
+                const li = Array.from(document.querySelectorAll('#file-list li[data-filepath]'))
+                    .find(node => node.dataset.filepath === snap.file);
+                if (li) await Manager.loadFile(snap.file, li);
+            }
+            if (snap.tab && isMobile()) {
+                window.MetadataRemote.UI.MobileLayout.setTab(snap.tab);
+            }
+        } catch (err) {
+            console.error('Could not restore navigation state:', err);
+        } finally {
+            restoring = false;
+        }
+    }
 
     function isMobile() {
         return !!(mediaQuery && mediaQuery.matches);
@@ -55,9 +118,16 @@
 
             // Back button in the breadcrumb bar
             document.getElementById('mobile-back')?.addEventListener('click', () => {
+                // Same as the phone's back button when there is somewhere to go back to
+                if (historyDepth > 0) { history.back(); return; }
                 const tab = currentTab();
                 if (tab === 'tags') this.setTab('files');
                 else if (tab === 'files') this.setTab('folders');
+            });
+
+            // Phone / browser back button
+            window.addEventListener('popstate', (e) => {
+                if (e.state && e.state.mdrm) restoreHistory(e.state);
             });
 
             // Remember folder taps, so we only auto-advance on a real tap (not keyboard browsing)
@@ -84,6 +154,8 @@
                     const MobileLayout = window.MetadataRemote.UI.MobileLayout;
                     const tapped = Date.now() - lastFolderTap < 3000;
                     lastFolderTap = 0;
+                    // A tapped/clicked folder gets its own history entry (keyboard browsing just updates it)
+                    recordHistory(tapped);
                     if (isMobile() && tapped && currentTab() === 'folders' &&
                         State.currentFiles && State.currentFiles.length > 0) {
                         MobileLayout.setTab('files');
@@ -95,7 +167,10 @@
                 const originalLoadFile = Manager.loadFile;
                 Manager.loadFile = function(...args) {
                     const result = originalLoadFile.apply(this, args);
-                    Promise.resolve(result).finally(() => window.MetadataRemote.UI.MobileLayout.updateCrumb());
+                    Promise.resolve(result).finally(() => {
+                        window.MetadataRemote.UI.MobileLayout.updateCrumb();
+                        recordHistory(false);
+                    });
                     return result;
                 };
             }
@@ -113,6 +188,9 @@
             }
 
             this.setTab('folders');
+            if (window.history && history.replaceState) {
+                history.replaceState(Object.assign(historySnapshot(), { depth: 0 }), '');
+            }
         },
 
         /**
@@ -134,6 +212,7 @@
             }
 
             this.updateCrumb();
+            if (isMobile()) recordHistory(true);
         },
 
         /**

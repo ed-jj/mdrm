@@ -223,7 +223,7 @@
                         // Update folder icon
                         const icon = element.querySelector('.tree-icon');
                         if (icon) {
-                            icon.innerHTML = '📂';
+                            icon.innerHTML = window.MetadataRemote.UI.Icons.svg('folderOpen');
                         }
                     }
                 }
@@ -285,7 +285,7 @@
             
             const icon = document.createElement('span');
             icon.className = 'tree-icon';
-            icon.innerHTML = State.expandedFolders.has(item.path) ? '📂' : '📁';
+            icon.innerHTML = window.MetadataRemote.UI.Icons.svg(State.expandedFolders.has(item.path) ? 'folderOpen' : 'folder');
             
             const name = document.createElement('span');
             name.textContent = item.name;
@@ -315,11 +315,11 @@
                     }
                     children.classList.add('expanded');
                     State.expandedFolders.add(item.path);
-                    icon.innerHTML = '📂';
+                    icon.innerHTML = window.MetadataRemote.UI.Icons.svg('folderOpen');
                 } else {
                     children.classList.remove('expanded');
                     State.expandedFolders.delete(item.path);
-                    icon.innerHTML = '📁';
+                    icon.innerHTML = window.MetadataRemote.UI.Icons.svg('folder');
                 }
             };
             
@@ -340,7 +340,7 @@
                     }
                 });
                 children.classList.add('expanded');
-                icon.innerHTML = '📂';
+                icon.innerHTML = window.MetadataRemote.UI.Icons.svg('folderOpen');
             }
             
             return div;

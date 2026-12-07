@@ -21,8 +21,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>mdrm</title>
+    <meta name="theme-color" content="#111318">
     <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icons/icon.svg') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+    <script>
+        // Set the theme before first paint: manual override if any, else the system setting
+        (function () {
+            var t = null;
+            try { t = localStorage.getItem('metadataRemote.theme'); } catch (e) {}
+            if (t !== 'light' && t !== 'dark') {
+                t = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+            }
+            if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
+        })();
+    </script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme-m3.css') }}">
 </head>
 <body>
     <div class="header">
@@ -35,9 +51,18 @@
                 </span>
             </label>
         </div>
-        <h1 style="margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; height: 1.5rem;">
-            <a href="https://www.thelifeyoucansave.org" target="_blank" rel="noopener noreferrer" style="display: inline;">
-                <img id="app-logo" src="{{ url_for('static', filename='mdrm-logo-dark-theme.png') }}" alt="metadata remote" style="height: 1rem; width: auto;">
+        <h1 class="app-title">
+            <a href="https://www.thelifeyoucansave.org" target="_blank" rel="noopener noreferrer" class="app-title-link">
+                <svg class="app-logo-icon" viewBox="0 0 64 64" aria-hidden="true">
+                    <path class="tb-dark" d="M17 19V12.5h30V19" fill="none" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"/>
+                    <path class="tb-fg" d="M12.5 19h39l6.5 9.5H6z"/>
+                    <rect class="tb-fg" x="4" y="27" width="56" height="30" rx="4.5"/>
+                    <rect class="tb-dark-fill" x="4" y="27" width="56" height="4"/>
+                    <rect class="tb-light" x="13" y="24.5" width="7" height="10" rx="1.8"/>
+                    <rect class="tb-light" x="44" y="24.5" width="7" height="10" rx="1.8"/>
+                    <path class="tb-light" d="M35.5 36.2v9.6a3.6 3.6 0 1 1-2.2-3.3v-8.8l9.4-2.3v7.6a3.6 3.6 0 1 1-2.2-3.3v-2.9z"/>
+                </svg>
+                <span class="app-title-text">metadata remote</span>
             </a>
         </h1>
         <button class="help-button" id="help-button" title="Show keyboard shortcuts" tabindex="0"><b>?</b></button>
@@ -55,11 +80,11 @@
                 <span>Folders <span class="file-count" id="folder-count">(0)</span></span>
                 <div class="icon-controls">
                     <button class="control-icon" id="folders-filter-btn" title="Filter folders (/)" tabindex="0">
-                        🔍
+                        <svg class="md-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
                     </button>
                     <div class="sort-controls">
                         <button class="control-icon sort-field-btn" id="folders-sort-btn" title="Sort by: Name" tabindex="0">
-                            ↕️
+                            <svg class="md-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3 5 6.99h3V14h2V6.99h3L9 3z"/></svg>
                         </button>
                         <button class="control-icon sort-direction-btn" id="folders-sort-direction" title="Click to reverse order" tabindex="0">
                             <span class="sort-indicator" id="folders-sort-indicator">▲</span>
@@ -87,11 +112,11 @@
                 <span>Files <span class="file-count" id="file-count">(0)</span></span>
                 <div class="icon-controls">
                     <button class="control-icon" id="files-filter-btn" title="Filter files (/)" tabindex="0">
-                        🔍
+                        <svg class="md-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
                     </button>
                     <div class="sort-controls">
                         <button class="control-icon sort-field-btn" id="files-sort-btn" title="Sort by: Name" tabindex="0">
-                            ↕️
+                            <svg class="md-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3 5 6.99h3V14h2V6.99h3L9 3z"/></svg>
                         </button>
                         <button class="control-icon sort-direction-btn" id="files-sort-direction" title="Click to reverse order" tabindex="0">
                             <span class="sort-indicator" id="files-sort-indicator">▲</span>
@@ -129,6 +154,7 @@
                             <button type="button" class="file-step-btn file-next-btn" title="Next file in folder" aria-label="Next file in folder" onclick="window.MetadataRemote.Files.Navigation.step(1)">&#8250;</button>
                         </span>
                     </h3>
+                    <div class="file-props" id="file-props"></div>
                     
                     <div class="filename-edit">
                         <input type="text" id="filename-input" placeholder="Enter new filename">
@@ -153,16 +179,27 @@
                     <div class="panel-toolbar">
                         <button type="button" class="replaygain-btn btn-status" onclick="window.MetadataRemote.Metadata.ReplayGain.run()"
                                 title="Calculate track and album ReplayGain (EBU R128, -18 LUFS) for all files in this folder and write the REPLAYGAIN_* tags">
-                            <span class="btn-status-content">Calculate ReplayGain (folder)</span>
+                            <span class="btn-status-content">ReplayGain</span>
                             <span class="btn-status-message"></span>
                         </button>
                         <button type="button" class="dr-btn btn-status" onclick="window.MetadataRemote.Metadata.DynamicRange.run()"
                                 title="Measure the dynamic range (DR, like foobar2000's foo_dynamic_range) of all files in this folder, write the DYNAMIC RANGE / ALBUM DYNAMIC RANGE tags and save foo_dr.txt">
-                            <span class="btn-status-content">Calculate DR (folder)</span>
+                            <span class="btn-status-content">DR</span>
                             <span class="btn-status-message"></span>
                         </button>
                         <button type="button" class="spectrogram-btn" style="display: none;" onclick="window.MetadataRemote.Metadata.Spectrogram.open()"
                                 title="Open the spectrogram of this file in a new tab">Spectrogram</button>
+                        <button type="button" class="convert-btn btn-status" style="display: none;" onclick="window.MetadataRemote.Metadata.Convert.showChoice()"
+                                title="Convert FLAC to 16-bit / 44.1 kHz (16/44.1 and 16/48 files are left alone). Originals are moved to a folder named &lt;album&gt;_originals next to the album folder, then ReplayGain is recalculated">
+                            <span class="btn-status-content">Convert 16/44.1</span>
+                            <span class="btn-status-message"></span>
+                        </button>
+                        <div class="inline-choice convert-choice" id="convert-choice" style="display: none;">
+                            <span class="inline-choice-label">Convert to 16/44.1:</span>
+                            <button type="button" class="inline-choice-btn" onclick="window.MetadataRemote.Metadata.Convert.run('file')">This file</button>
+                            <button type="button" class="inline-choice-btn" onclick="window.MetadataRemote.Metadata.Convert.run('folder')">Whole folder</button>
+                            <button type="button" class="inline-choice-btn inline-choice-cancel" onclick="window.MetadataRemote.Metadata.Convert.hideChoice()">Cancel</button>
+                        </div>
                         <span class="replaygain-status" id="replaygain-status" aria-live="polite"></span>
                     </div>
                     
@@ -181,15 +218,16 @@
                                     <span class="btn-status-content">Apply to folder</span>
                                     <span class="btn-status-message"></span>
                                 </button>
-                                <button class="delete-art-btn btn-status" onclick="deleteAlbumArt()" style="display: none;">
+                                <button class="delete-art-btn btn-status" onclick="window.MetadataRemote.Metadata.AlbumArt.showDeleteChoice()" style="display: none;">
                                     <span class="btn-status-content">Delete</span>
                                     <span class="btn-status-message"></span>
                                 </button>
-                                <button class="delete-art-folder-btn btn-status" onclick="window.MetadataRemote.Metadata.AlbumArt.deleteArtFromFolder()"
-                                        title="Delete embedded artwork from every file in this folder (not subfolders)">
-                                    <span class="btn-status-content">Delete art (folder)</span>
-                                    <span class="btn-status-message"></span>
-                                </button>
+                                <div class="inline-choice delete-art-choice" id="delete-art-choice" style="display: none;">
+                                    <span class="inline-choice-label">Delete art from:</span>
+                                    <button type="button" class="inline-choice-btn" onclick="window.MetadataRemote.Metadata.AlbumArt.deleteChoice('file')">This file</button>
+                                    <button type="button" class="inline-choice-btn" onclick="window.MetadataRemote.Metadata.AlbumArt.deleteChoice('folder')">Whole folder</button>
+                                    <button type="button" class="inline-choice-btn inline-choice-cancel" onclick="window.MetadataRemote.Metadata.AlbumArt.hideDeleteChoice()">Cancel</button>
+                                </div>
                                 <input type="file" id="art-upload" accept="image/*" onchange="handleArtUpload(event)">
                             </div>
                         </div>
@@ -220,6 +258,26 @@
                     <!-- Container for extended fields -->
                     <div id="extended-fields-wrapper" style="display: none;">
                         <div id="dynamic-fields-container"></div>
+                        <div class="delete-selected-bar" id="delete-selected-bar">
+                            <button type="button" class="delete-selected-btn" disabled onclick="window.MetadataRemote.Metadata.Editor.showDeleteSelectedChoice()">
+                                Delete selected tags (<span id="delete-selected-count">0</span>)
+                            </button>
+                            <div class="inline-choice delete-selected-choice" id="delete-selected-choice" style="display: none;">
+                                <span class="inline-choice-label">Delete from:</span>
+                                <button type="button" class="inline-choice-btn" onclick="window.MetadataRemote.Metadata.Editor.deleteSelected('file')">This file</button>
+                                <button type="button" class="inline-choice-btn" onclick="window.MetadataRemote.Metadata.Editor.deleteSelected('folder')">Whole folder</button>
+                                <button type="button" class="inline-choice-btn inline-choice-cancel" onclick="window.MetadataRemote.Metadata.Editor.cancelDeleteSelected()">Cancel</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Audio properties: ReplayGain + Dynamic Range tags -->
+                    <div class="audio-fields-toggle" tabindex="0" role="button" aria-expanded="false" aria-controls="audio-fields-wrapper" style="display: none;" onclick="window.MetadataRemote.Metadata.Editor.toggleAudioFields()">
+                        <span class="expand-icon">▶</span>
+                        <span>Audio properties</span>
+                    </div>
+                    <div id="audio-fields-wrapper" style="display: none;">
+                        <div id="audio-fields-container"></div>
                     </div>
                     
                     <!-- Add new metadata field section -->
@@ -306,9 +364,9 @@
     <!-- Mobile: tab bar with previous / next file (hidden on desktop) -->
     <nav class="mobile-tabbar" id="mobile-tabbar" aria-label="Panels">
         <button type="button" class="mobile-nav-btn file-step-btn file-prev-btn" aria-label="Previous file in folder" title="Previous file" onclick="window.MetadataRemote.Files.Navigation.step(-1)">&#8249;</button>
-        <button type="button" class="mobile-tab" data-tab="folders" aria-label="Folders" title="Folders"><span class="mobile-tab-icon">📁</span></button>
-        <button type="button" class="mobile-tab" data-tab="files" aria-label="Files" title="Files"><span class="mobile-tab-icon">🎵</span></button>
-        <button type="button" class="mobile-tab" data-tab="tags" aria-label="Tags" title="Tags"><span class="mobile-tab-icon">🏷️</span></button>
+        <button type="button" class="mobile-tab" data-tab="folders" aria-label="Folders" title="Folders"><span class="mobile-tab-pill"><svg class="md-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg></span></button>
+        <button type="button" class="mobile-tab" data-tab="files" aria-label="Files" title="Files"><span class="mobile-tab-pill"><svg class="md-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg></span></button>
+        <button type="button" class="mobile-tab" data-tab="tags" aria-label="Tags" title="Tags"><span class="mobile-tab-pill"><svg class="md-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58s1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41s-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"/></svg></span></button>
         <button type="button" class="mobile-nav-btn file-step-btn file-next-btn" aria-label="Next file in folder" title="Next file" onclick="window.MetadataRemote.Files.Navigation.step(1)">&#8250;</button>
     </nav>
     
@@ -480,6 +538,7 @@
     <script src="{{ url_for('static', filename='js/api.js') }}"></script>
 
     <!-- UI modules -->
+    <script src="{{ url_for('static', filename='js/ui/icons.js') }}"></script>
     <script src="{{ url_for('static', filename='js/ui/button-status.js') }}"></script>
     <script src="{{ url_for('static', filename='js/ui/utilities.js') }}"></script>
     <script src="{{ url_for('static', filename='js/ui/pane-resize.js') }}"></script>
@@ -518,6 +577,7 @@
     <script src="{{ url_for('static', filename='js/metadata/replaygain.js') }}"></script>
     <script src="{{ url_for('static', filename='js/metadata/spectrogram.js') }}"></script>
     <script src="{{ url_for('static', filename='js/metadata/dynamic-range.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/metadata/convert.js') }}"></script>
 
     <!-- Previous / next file and mobile layout -->
     <script src="{{ url_for('static', filename='js/files/file-navigation.js') }}"></script>

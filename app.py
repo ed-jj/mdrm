@@ -70,7 +70,7 @@ from core.album_art.manager import (
     prepare_batch_album_art_change, record_batch_album_art_history
 )
 from core.batch.processor import process_folder_files
-from core import replaygain, spectrogram, dynamic_range
+from core import replaygain, spectrogram, dynamic_range, convert
 
 app = Flask(__name__)
 
@@ -528,6 +528,7 @@ def get_metadata(filename):
             'existing_standard_fields': existing_standard_fields,  # Only fields that actually exist
             'all_fields': all_fields,            # All discovered fields
             'panel_fields': panel_fields,        # Permanent panel fields
+            'audio_props': convert.audio_properties(filepath),  # bits / sample rate / size line
             'album_art_data': art,
             'formatLimitations': format_limitations
         }
@@ -1349,6 +1350,108 @@ def start_dynamic_range():
 @app.route('/dynamic-range/<job_id>')
 def dynamic_range_status(job_id):
     """Get progress / result of a DR job"""
+    job = replaygain.get_job(job_id)
+    if not job:
+        return jsonify({'error': 'Job not found'}), 404
+    return jsonify(job)
+
+def _run_convert_job(job, folder_path, abs_folder_path, targets):
+    """Background job: convert FLAC files to 16/44.1, then recalculate ReplayGain for the folder"""
+    job['stage'] = 'converting'
+    job['total'] = len(targets)
+    job['progress'] = 0
+    errors = []
+    converted = []
+    originals_dir = convert.originals_folder(abs_folder_path)
+
+    for file_path in targets:
+        try:
+            converted.append(convert.convert_file(file_path, originals_dir))
+            fix_file_ownership(file_path)
+        except Exception as e:
+            logger.error(f"Conversion failed for {file_path}: {e}")
+            errors.append(f"{os.path.basename(file_path)}: {e}")
+        job['progress'] += 1
+    if converted:
+        try:
+            fix_file_ownership(originals_dir)
+            for entry in converted:
+                fix_file_ownership(entry['original'])
+        except Exception:
+            pass
+
+    # ReplayGain for the whole folder (album gain depends on every track)
+    rg_result = None
+    if converted:
+        job['stage'] = 'analysing'
+        job['progress'] = 0
+        audio_files = list_folder_audio_files(abs_folder_path)
+        job['total'] = len(audio_files)
+
+        def on_progress(done, total):
+            job['progress'] = done
+
+        results, rg_errors = replaygain.calculate_album(audio_files, on_progress)
+        errors.extend(rg_errors)
+        if results:
+            _write_calculated_tags(job, folder_path, results, replaygain.RG_FIELDS, errors, 'ReplayGain')
+            rg_result = next(iter(results.values()))['REPLAYGAIN_ALBUM_GAIN']
+
+    job['result'] = {
+        'converted': len(converted),
+        'requested': len(targets),
+        'originalsFolder': os.path.basename(originals_dir),
+        'albumGain': rg_result,
+        'errors': errors
+    }
+    if not converted and errors:
+        job['status'] = 'error'
+        job['message'] = 'Conversion failed'
+    else:
+        job['status'] = 'done'
+
+@app.route('/convert', methods=['POST'])
+def start_convert():
+    """Convert to 16-bit/44.1 kHz. Body: {path, scope: 'file'|'folder'} (path = a file in the folder)"""
+    data = request.json or {}
+    rel_path = data.get('path', '')
+    scope = data.get('scope', 'file')
+
+    try:
+        file_path = validate_path(os.path.join(MUSIC_DIR, rel_path))
+        if not os.path.isfile(file_path):
+            return jsonify({'error': 'File not found'}), 404
+        abs_folder_path = os.path.dirname(file_path)
+        folder_path = os.path.relpath(abs_folder_path, MUSIC_DIR)
+        if folder_path == '.':
+            return jsonify({'error': 'Files in the top-level music folder can\'t be converted (there is nowhere to put the originals)'}), 400
+        validate_path(convert.originals_folder(abs_folder_path))
+
+        candidates = list_folder_audio_files(abs_folder_path) if scope == 'folder' else [file_path]
+        flacs = [f for f in candidates if f.lower().endswith('.flac')]
+        if scope == 'file' and not flacs:
+            return jsonify({'error': 'Only FLAC files can be converted'}), 400
+        targets = [f for f in flacs if convert.needs_conversion(f)]
+        if not targets:
+            return jsonify({'status': 'nothing', 'message':
+                            'Already 16-bit at 44.1 or 48 kHz - nothing to convert'})
+
+        if replaygain.is_running():
+            return jsonify({'error': 'Another calculation is already running'}), 409
+
+        job_id = replaygain.start_job(_run_convert_job, folder_path, abs_folder_path, targets)
+        return jsonify({'status': 'started', 'jobId': job_id, 'total': len(targets),
+                        'skipped': len(flacs) - len(targets)})
+
+    except ValueError:
+        return jsonify({'error': 'Invalid path'}), 403
+    except Exception as e:
+        logger.error(f"Error starting conversion: {e}")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/convert/<job_id>')
+def convert_status(job_id):
+    """Get progress / result of a conversion job"""
     job = replaygain.get_job(job_id)
     if not job:
         return jsonify({'error': 'Job not found'}), 404

@@ -21,17 +21,55 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>{{ filename }} – Spectrogram</title>
+    <meta name="theme-color" content="#111318">
     <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icons/icon.svg') }}">
+    <script>
+        // Same light/dark choice as the main page (manual override, else the system setting)
+        (function () {
+            var t = null;
+            try { t = localStorage.getItem('metadataRemote.theme'); } catch (e) {}
+            if (t !== 'light' && t !== 'dark') {
+                t = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+            }
+            if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
+        })();
+    </script>
     <style>
+        /* Material You blue */
         :root {
-            --bg: #0a0a0a;
-            --card: #141414;
-            --border: #252525;
-            --text: #f0f0f0;
-            --muted: #8a8a8a;
-            --axis: #b8b8b8;
-            --accent: #4a7fff;
-            --error: #ff6b6b;
+            --bg: #111318;
+            --header: #1D2024;
+            --card: #282A2F;
+            --border: #44474E;
+            --text: #E2E2E9;
+            --muted: #C4C6D0;
+            --axis: #C4C6D0;
+            --accent: #AAC7FF;
+            --error: #FFB4AB;
+            --chip-text: #C4C6D0;
+            --sel-bg: #3E4759;
+            --sel-text: #DAE2F9;
+            --btn-bg: #284777;
+            --btn-text: #D6E3FF;
+            color-scheme: dark;
+        }
+        :root[data-theme="light"] {
+            --bg: #F9F9FF;
+            --header: #EDEDF4;
+            --card: #FFFFFF;
+            --border: #C4C6D0;
+            --text: #191C20;
+            --muted: #44474E;
+            --axis: #44474E;
+            --accent: #415F91;
+            --error: #BA1A1A;
+            --chip-text: #44474E;
+            --sel-bg: #DAE2F9;
+            --sel-text: #131C2B;
+            --btn-bg: #D6E3FF;
+            --btn-text: #001B3E;
+            color-scheme: light;
         }
         * { box-sizing: border-box; }
         [hidden] { display: none !important; }
@@ -52,7 +90,7 @@
             flex-shrink: 0;
             padding: 10px 16px 8px;
             border-bottom: 1px solid var(--border);
-            background: linear-gradient(180deg, #1a1a1a 0%, #141414 100%);
+            background: var(--header);
             display: flex;
             flex-wrap: wrap;
             align-items: center;
@@ -72,7 +110,7 @@
             border-radius: 999px;
             padding: 2px 9px;
             font-size: 0.76rem;
-            color: #cfcfcf;
+            color: var(--chip-text);
         }
         .controls {
             flex-shrink: 0;
@@ -88,21 +126,21 @@
         .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
         .segmented button {
             background: var(--card);
-            color: #cfcfcf;
+            color: var(--chip-text);
             border: none;
             padding: 6px 12px;
             font-size: 0.82rem;
             cursor: pointer;
         }
         .segmented button + button { border-left: 1px solid var(--border); }
-        .segmented button.active { background: #1d2a4a; color: #fff; }
+        .segmented button.active { background: var(--sel-bg); color: var(--sel-text); }
         .segmented button:focus-visible, .download:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         .download {
             margin-left: auto;
-            color: #cfe0ff;
-            background: #1d2433;
-            border: 1px solid #2e3a55;
-            border-radius: 8px;
+            color: var(--btn-text);
+            background: var(--btn-bg);
+            border: none;
+            border-radius: 999px;
             padding: 6px 12px;
             font-size: 0.82rem;
             cursor: pointer;

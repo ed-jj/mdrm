@@ -185,29 +185,46 @@
         },
 
         /**
+         * Delete button: ask "This file" or "Whole folder"
+         */
+        showDeleteChoice() {
+            if (!State.currentFile) return;
+            const choice = document.getElementById('delete-art-choice');
+            const button = document.querySelector('.delete-art-btn');
+            if (!choice) return;
+            if (button) button.style.display = 'none';
+            choice.style.display = '';
+            const first = choice.querySelector('.inline-choice-btn');
+            if (first) first.focus();
+        },
+
+        hideDeleteChoice() {
+            const choice = document.getElementById('delete-art-choice');
+            if (choice) choice.style.display = 'none';
+            const button = document.querySelector('.delete-art-btn');
+            if (button && State.currentAlbumArt) {
+                button.style.display = '';
+                button.focus();
+            }
+        },
+
+        deleteChoice(scope) {
+            const choice = document.getElementById('delete-art-choice');
+            if (choice) choice.style.display = 'none';
+            const button = document.querySelector('.delete-art-btn');
+            if (button) button.style.display = '';
+            if (scope === 'folder') this.deleteArtFromFolder();
+            else this.deleteAlbumArt();
+        },
+
+        /**
          * Delete embedded album art from every file in the current folder (not subfolders).
-         * First click arms the button, second click (within 4 s) confirms.
          */
         async deleteArtFromFolder() {
             if (!State.currentFile) return;
 
-            const button = document.querySelector('.delete-art-folder-btn');
+            const button = document.querySelector('.delete-art-btn');
             if (!button || button.disabled) return;
-            const label = button.querySelector('.btn-status-content');
-
-            if (!button.classList.contains('confirming')) {
-                button.classList.add('confirming');
-                if (label) label.textContent = 'Click again to confirm';
-                button._confirmTimeout = setTimeout(() => {
-                    button.classList.remove('confirming');
-                    if (label) label.textContent = 'Delete art (folder)';
-                }, 4000);
-                return;
-            }
-
-            clearTimeout(button._confirmTimeout);
-            button.classList.remove('confirming');
-            if (label) label.textContent = 'Delete art (folder)';
 
             const folderPath = State.currentFile.substring(0, State.currentFile.lastIndexOf('/'));
 
@@ -224,7 +241,6 @@
                     State.currentAlbumArt = null;
                     const artDisplay = document.getElementById('art-display');
                     artDisplay.innerHTML = '<div class="album-art-placeholder">No album art</div>';
-                    document.querySelector('.delete-art-btn').style.display = 'none';
                     document.querySelector('.save-image-btn').style.display = 'none';
                     document.querySelector('.apply-folder-btn').style.display = 'none';
 
@@ -245,6 +261,10 @@
 
             button.disabled = false;
             setFormEnabledCallback(true);
+            // Nothing left to delete: hide the button once its status message has shown
+            setTimeout(() => {
+                if (!State.currentAlbumArt) button.style.display = 'none';
+            }, 3000);
         },
 
         /**
