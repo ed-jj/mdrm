@@ -46,7 +46,7 @@ from config import logger, FORMAT_METADATA_CONFIG
 # Permanent fields shown in the top section of the metadata panel, in addition
 # to the standard fields. They are written using the same mechanism as
 # user-created custom fields (write_custom_field / write_metadata), so e.g. in
-# MP3 'LABEL' maps to TPUB, 'GROUPING' to TIT1 and the rest to TXXX frames,
+# MP3 'LABEL' maps to TPUB, 'GROUPING' to GRP1 (iTunes / Navidrome grouping) and the rest to TXXX frames,
 # while FLAC/OGG store them as Vorbis comments of the same name.
 PANEL_FIELDS = [
     'RATING',
@@ -296,7 +296,16 @@ class MutagenHandler:
             "TIT1": {
                 "primary_name": "contentgroup",
                 "display_name": "Content Group",
-                "variations": ["contentgroup", "content group", "grouping", "work", "movement"],
+                "variations": ["contentgroup", "content group", "work", "movement"],
+                "versions": ["2.3", "2.4"],
+                "category": "extended"
+            },
+            # Grouping as written by iTunes 12.5+ and read by Navidrome / most players
+            # (TIT1 is "Content Group" / Work in that convention)
+            "GRP1": {
+                "primary_name": "grouping",
+                "display_name": "Grouping",
+                "variations": ["grouping", "group"],
                 "versions": ["2.3", "2.4"],
                 "category": "extended"
             },
@@ -890,7 +899,7 @@ class MutagenHandler:
                     frame_class = Frames.get(frame_id)
                     if frame_class:
                         # Check if it's a text frame by checking if it starts with 'T' (except TXXX)
-                        if frame_id.startswith('T') and frame_id != 'TXXX':
+                        if (frame_id.startswith('T') and frame_id != 'TXXX') or frame_id == 'GRP1':
                             # This is likely a text frame
                             if not value:
                                 value = ' '  # Use space placeholder for empty fields
@@ -1104,7 +1113,7 @@ class MutagenHandler:
                     frame_class = Frames.get(frame_id)
                     if frame_class:
                         # Check if it's a text frame by checking if it starts with 'T' (except TXXX)
-                        if frame_id.startswith('T') and frame_id != 'TXXX':
+                        if (frame_id.startswith('T') and frame_id != 'TXXX') or frame_id == 'GRP1':
                             # This is likely a text frame
                             if not value:
                                 value = ' '  # Use space placeholder for empty fields

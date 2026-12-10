@@ -253,6 +253,8 @@
             document.addEventListener('change', (e) => {
                 if (e.target.classList && e.target.classList.contains('field-select')) {
                     this.updateDeleteSelectedBar();
+                } else if (e.target.id === 'ext-select-all') {
+                    this.selectAllExtended(e.target.checked);
                 }
             });
 
@@ -1594,6 +1596,14 @@
             this.updateNavigableElements();
         },
 
+        /** Tick / untick every Extended metadata field (opens the section when ticking) */
+        selectAllExtended(checked) {
+            document.querySelectorAll('#dynamic-fields-container .field-select').forEach(cb => { cb.checked = checked; });
+            const wrapper = document.getElementById('extended-fields-wrapper');
+            if (checked && wrapper && wrapper.style.display === 'none') this.toggleExtendedFields();
+            this.updateDeleteSelectedBar();
+        },
+
         /** Field IDs ticked in Extended metadata fields */
         selectedFieldIds() {
             return Array.from(document.querySelectorAll('#dynamic-fields-container .field-select:checked'))
@@ -1608,6 +1618,12 @@
             // No extended fields = nothing to tick: hide the button
             const boxes = document.querySelectorAll('#dynamic-fields-container .field-select').length;
             bar.style.display = boxes > 0 ? '' : 'none';
+            // Header tick box: ticked when all are, dash when some are
+            const all = document.getElementById('ext-select-all');
+            if (all) {
+                all.checked = boxes > 0 && count === boxes;
+                all.indeterminate = count > 0 && count < boxes;
+            }
             const btn = bar.querySelector('.delete-selected-btn');
             if (btn) btn.disabled = count === 0;
             const countEl = document.getElementById('delete-selected-count');
