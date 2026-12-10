@@ -233,9 +233,9 @@
          */
         async loadFiles(folderPath) {
             State.currentPath = folderPath;
+            UIUtils.clearFolderStatusIfElsewhere(folderPath);
             document.getElementById('file-count').textContent = '(loading...)';
             
-            AudioPlayer.stopPlayback();
             
             try {
                 const data = await API.loadFiles(folderPath);
@@ -427,7 +427,6 @@
          */
         async showImage(filepath, listItem) {
             const requestId = ++State.loadFileRequestId;
-            AudioPlayer.stopPlayback();
             if (State.loadFileDebounceTimer) {
                 clearTimeout(State.loadFileDebounceTimer);
                 State.loadFileDebounceTimer = null;
@@ -576,7 +575,6 @@
             const requestId = ++State.loadFileRequestId;
             
             // Stop any current playback when selecting a different file
-            AudioPlayer.stopPlayback();
             
             // Hide all inference suggestions
             const fields = ['title', 'artist', 'album', 'albumartist', 'date', 'genre', 'composer', 'track', 'disc'];
@@ -835,6 +833,7 @@
                     State.currentFile = result.newPath;
                     State.originalFilename = newName;
                     document.getElementById('current-filename').textContent = newName;
+                    if (window.MetadataRemote.UI.MobileLayout) window.MetadataRemote.UI.MobileLayout.updateCrumb();
                     this.cancelFilenameEdit();
                     showButtonStatus(button, 'Renamed!', 'success');
                     loadFilesCallback(State.currentPath);

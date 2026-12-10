@@ -27,7 +27,10 @@ backlog = 2048
 # IMPORTANT: Using single worker due to in-memory state (history, inference cache)
 # Multiple workers would each have separate state, breaking undo/redo functionality
 workers = 1
-worker_class = 'sync'
+# One process (background jobs are tracked in memory) with threads, so audio
+# streaming in the mini player doesn't block other requests
+worker_class = 'gthread'
+threads = 8
 worker_connections = 1000
 timeout = 120  # 2 minutes for long batch operations
 keepalive = 5

@@ -430,17 +430,74 @@ html .loading-text { color: var(--m-on-surf-v) !important; }
     html .mobile-nav-btn { background: var(--m-sc) !important; color: var(--m-on-sc) !important; border: none !important; }
     html .mobile-nav-btn.nav-disabled { background: transparent !important; color: var(--m-outline-v) !important; border: 1px solid var(--m-outline-v) !important; }
 
-    /* Folder tools: two buttons per row, status underneath */
-    html .panel-toolbar {
-        display: grid !important; grid-template-columns: 1fr 1fr; gap: 0.5rem !important;
-    }
+    /* Folder tools: bigger touch targets */
     html .panel-toolbar > button {
-        width: 100% !important; min-height: 40px; padding: 0.5rem 0.6rem !important; font-size: 0.85rem !important; margin: 0 !important;
+        min-height: 40px; padding: 0.5rem 0.6rem !important; font-size: 0.85rem !important;
     }
-    html .panel-toolbar > .inline-choice, html .panel-toolbar > .replaygain-status { grid-column: 1 / -1; }
-    html .panel-toolbar > .replaygain-status:empty { display: none; }
     .inline-choice-btn { padding: 0.5rem 0.9rem; }
+
+    /* Tags tab: the file name is shown once, at the top next to "‹ Files", wrapping as needed
+       (tap it to rename the file) */
+    #metadata-section .metadata-title { display: none !important; }
+    html .mobile-crumb { align-items: flex-start !important; }
+    html .mobile-back { flex-shrink: 0; align-self: flex-start; }
+    html .mobile-crumb-path {
+        white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
+        overflow-wrap: anywhere; line-height: 1.3; min-width: 0;
+    }
+    body[data-mobile-tab="tags"] .mobile-crumb-path { cursor: pointer; }
+    .file-props { margin-top: 0.15rem !important; }
 }
+
+/* ===== Folder tools: RG / DR / Spectro on the first row (a third each),
+   Rename files / Convert on the second (half each), status underneath ===== */
+html .panel-toolbar { display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem !important; }
+html .panel-toolbar > button { width: 100% !important; margin: 0 !important; min-width: 0; }
+html .panel-toolbar > .replaygain-btn, html .panel-toolbar > .dr-btn, html .panel-toolbar > .spectrogram-btn { grid-column: span 2; }
+html .panel-toolbar > .rename-files-btn, html .panel-toolbar > .convert-btn { grid-column: span 3; }
+html .panel-toolbar > .inline-choice, html .panel-toolbar > .replaygain-status { grid-column: 1 / -1; }
+html .panel-toolbar > .replaygain-status:empty { display: none; }
+
+/* ===== Extended metadata fields: select-all tick box ===== */
+.ext-select-all {
+    width: 16px; height: 16px; margin: 0 0.15rem 0 0; flex-shrink: 0; cursor: pointer; accent-color: var(--m-p);
+}
+
+/* ===== Mini player (shown while a file is playing or paused) ===== */
+.mini-player {
+    display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+    padding: 8px 16px 8px 12px; position: relative; z-index: 30;
+    background: var(--m-high); color: var(--m-on-surf); border-top: 1px solid var(--m-outline-v);
+}
+.mini-player[hidden] { display: none; }
+html .mini-player-play {
+    width: 40px !important; height: 40px !important; min-width: 40px; padding: 0 !important;
+    border: none !important; border-radius: 50% !important; cursor: pointer;
+    background: var(--m-p) !important; color: var(--m-on-p) !important; box-shadow: none !important;
+    display: flex; align-items: center; justify-content: center;
+}
+.mini-player-play svg { width: 24px; height: 24px; fill: currentColor; display: block; }
+.mini-player-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mini-player-row { display: flex; align-items: center; gap: 8px; }
+.mini-player-time { font-size: 11px; color: var(--m-on-surf-v); font-variant-numeric: tabular-nums; min-width: 2.6em; }
+.mini-player-time:last-child { text-align: right; }
+.mini-player-name { font-size: 12px; color: var(--m-on-surf-v); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Seek bar: thin track, filled up to --progress, round thumb */
+.mini-player-seek {
+    -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 20px; margin: 0;
+    background: transparent; cursor: pointer; --progress: 0%;
+}
+.mini-player-seek:focus-visible { outline: 2px solid var(--m-p); outline-offset: 2px; border-radius: 4px; }
+.mini-player-seek::-webkit-slider-runnable-track {
+    height: 4px; border-radius: 2px;
+    background: linear-gradient(to right, var(--m-p) var(--progress), var(--m-outline-v) var(--progress));
+}
+.mini-player-seek::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; border: none; background: var(--m-p);
+}
+.mini-player-seek::-moz-range-track { height: 4px; border-radius: 2px; background: var(--m-outline-v); }
+.mini-player-seek::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--m-p); }
+.mini-player-seek::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; border: none; background: var(--m-p); }
 
 /* ===== Rename files / images ===== */
 html .rename-files-btn {

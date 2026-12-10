@@ -33,11 +33,10 @@
     const POLL_INTERVAL = 800;
     let running = false;
 
+    // Status text belongs to the folder it was about: it is hidden when you move to another folder
+    let statusFolder = null;
     function setStatus(text, type) {
-        const el = document.getElementById('replaygain-status');
-        if (!el) return;
-        el.textContent = text || '';
-        el.className = 'replaygain-status' + (type ? ` ${type}` : '');
+        window.MetadataRemote.UI.Utilities.setFolderStatus(text, type, statusFolder);
     }
 
     const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -78,6 +77,7 @@
         async run(scope) {
             this.hideChoice();
             if (!State.currentFile || running) return;
+            statusFolder = State.currentFile.substring(0, State.currentFile.lastIndexOf('/'));
 
             const button = document.querySelector('.convert-btn');
             const fileAtStart = State.currentFile;

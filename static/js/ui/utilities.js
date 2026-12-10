@@ -106,6 +106,32 @@
          * @param {string} filename - The filename
          * @returns {string} HTML string for format badge
          */
+        /**
+         * Folder-tool status line (RG / DR / Convert / Rename). The message belongs to
+         * `folder`: it's only shown while that folder is the one being browsed, and
+         * clearFolderStatusIfElsewhere() removes it when you move to another folder.
+         */
+        setFolderStatus(text, type, folder) {
+            const el = document.getElementById('replaygain-status');
+            if (!el) return;
+            const State = window.MetadataRemote.State;
+            const current = State.currentPath || '';
+            if (folder === null || folder === undefined) folder = current;
+            el.dataset.folder = folder;
+            if (folder !== current) return;
+            el.textContent = text || '';
+            el.className = 'replaygain-status' + (type ? ` ${type}` : '');
+        },
+
+        clearFolderStatusIfElsewhere(folderPath) {
+            const el = document.getElementById('replaygain-status');
+            if (!el || !el.textContent) return;
+            if ((el.dataset.folder || '') !== (folderPath || '')) {
+                el.textContent = '';
+                el.className = 'replaygain-status';
+            }
+        },
+
         getFormatBadge(filename) {
             const ext = filename.split('.').pop().toUpperCase();
             const lossless = ['FLAC', 'WAV', 'WV', 'OGG', 'OPUS'];

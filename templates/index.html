@@ -207,7 +207,7 @@
                     <div class="panel-toolbar">
                         <button type="button" class="replaygain-btn btn-status" onclick="window.MetadataRemote.Metadata.ReplayGain.run()"
                                 title="Calculate track and album ReplayGain (EBU R128, -18 LUFS) for all files in this folder and write the REPLAYGAIN_* tags">
-                            <span class="btn-status-content">ReplayGain</span>
+                            <span class="btn-status-content">RG</span>
                             <span class="btn-status-message"></span>
                         </button>
                         <button type="button" class="dr-btn btn-status" onclick="window.MetadataRemote.Metadata.DynamicRange.run()"
@@ -216,7 +216,7 @@
                             <span class="btn-status-message"></span>
                         </button>
                         <button type="button" class="spectrogram-btn" style="display: none;" onclick="window.MetadataRemote.Metadata.Spectrogram.open()"
-                                title="Open the spectrogram of this file in a new tab">Spectrogram</button>
+                                title="Open the spectrogram of this file in a new tab">Spectro</button>
                         <button type="button" class="rename-files-btn" onclick="window.MetadataRemote.Files.RenameFromTags.open()"
                                 title="Rename every music file in this folder to: [disc.]track. Artist - Title (preview first)">Rename files</button>
                         <button type="button" class="convert-btn btn-status" style="display: none;" onclick="window.MetadataRemote.Metadata.Convert.showChoice()"
@@ -281,6 +281,8 @@
                     
                     <!-- Extended fields toggle -->
                     <div class="extended-fields-toggle" tabindex="0" role="button" aria-expanded="false" aria-controls="extended-fields-wrapper" onclick="window.MetadataRemote.Metadata.Editor.toggleExtendedFields()">
+                        <input type="checkbox" class="ext-select-all" id="ext-select-all" title="Select all extended fields" aria-label="Select all extended fields"
+                               onclick="event.stopPropagation()" onkeydown="event.stopPropagation()">
                         <span class="expand-icon">▶</span>
                         <span>Extended metadata fields</span>
                     </div>
@@ -388,6 +390,19 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+    
+    <!-- Mini player: shown while a file is playing or paused -->
+    <div class="mini-player" id="mini-player" hidden>
+        <button type="button" class="mini-player-play" id="mini-player-play" aria-label="Pause" title="Pause"></button>
+        <div class="mini-player-body">
+            <div class="mini-player-row">
+                <span class="mini-player-time" id="mini-player-time">0:00</span>
+                <input type="range" class="mini-player-seek" id="mini-player-seek" min="0" max="1000" step="1" value="0" aria-label="Seek">
+                <span class="mini-player-time" id="mini-player-duration">0:00</span>
+            </div>
+            <div class="mini-player-name" id="mini-player-name"></div>
         </div>
     </div>
     

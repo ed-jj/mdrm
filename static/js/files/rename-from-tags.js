@@ -39,11 +39,10 @@
         return data;
     }
 
+    // Status text belongs to the folder it was about: it is hidden when you move to another folder
+    let statusFolder = null;
     function setStatus(text, type) {
-        const el = document.getElementById('replaygain-status');
-        if (!el) return;
-        el.textContent = text || '';
-        el.className = 'replaygain-status' + (type ? ` ${type}` : '');
+        window.MetadataRemote.UI.Utilities.setFolderStatus(text, type, statusFolder);
     }
 
     function folderOfCurrent() {
@@ -58,6 +57,7 @@
         async open() {
             if (busy) return;
             folder = folderOfCurrent();
+            statusFolder = folder;
             const box = document.getElementById('rename-box');
             const tbody = document.getElementById('rename-tbody');
             const summary = document.getElementById('rename-summary');

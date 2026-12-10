@@ -125,6 +125,13 @@
                 else if (tab === 'files') this.setTab('folders');
             });
 
+            // Tags tab: the file name at the top is the only one shown, so tapping it renames the file
+            document.getElementById('mobile-crumb-path')?.addEventListener('click', () => {
+                if (currentTab() === 'tags' && State.currentFile && window.AudioMetadataEditor) {
+                    window.AudioMetadataEditor.handleFilenameEditClick();
+                }
+            });
+
             // Phone / browser back button
             window.addEventListener('popstate', (e) => {
                 if (e.state && e.state.mdrm) restoreHistory(e.state);
@@ -229,6 +236,7 @@
                 path.textContent = State.currentPath ? State.currentPath.split('/').join(' › ') : 'No folder selected';
             } else if (tab === 'tags') {
                 back.textContent = '‹ Files';
+                path.title = State.currentFile ? 'Tap to rename' : '';
                 const current = State.currentFile || State.currentImage;
                 path.textContent = current ? current.split('/').pop() : 'No file selected';
             } else {
