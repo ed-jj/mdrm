@@ -78,6 +78,11 @@
                     button.disabled = !enabled;
                 }
             });
+            // "Delete selected tags" stays disabled while nothing is ticked
+            if (enabled && window.MetadataRemote.Metadata && window.MetadataRemote.Metadata.Editor &&
+                window.MetadataRemote.Metadata.Editor.updateDeleteSelectedBar) {
+                window.MetadataRemote.Metadata.Editor.updateDeleteSelectedBar();
+            }
         },
     
         /**

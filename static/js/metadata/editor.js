@@ -1436,7 +1436,8 @@
                 } else {
                     // Input - handle based on field type
                     if (fieldInfo.field_type === 'binary') {
-                        element.value = 'Unsupported Content type';
+                        element.value = fieldInfo.value && String(fieldInfo.value).startsWith('Private binary data')
+                            ? fieldInfo.value : 'Unsupported Content type';
                         element.style.color = '#999';
                         element.style.fontStyle = 'italic';
                     } else if (fieldInfo.is_editable) {
