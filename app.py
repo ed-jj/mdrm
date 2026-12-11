@@ -1135,6 +1135,11 @@ def delete_field_from_folder():
                     if field_id.upper() in PANEL_FIELDS:
                         file_field_id = mutagen_handler.resolve_panel_field_id(file_path, field_id) or ''
                     
+                    # PRIV frames: same owner in each file (their binary data differs)
+                    if field_id.startswith('PRIV:'):
+                        matches = mutagen_handler.find_priv_keys(list(all_fields.keys()), field_id)
+                        file_field_id = matches[0] if matches else ''
+
                     # Check if field exists
                     if file_field_id and (file_field_id in all_fields or file_field_id in metadata):
                         old_value = all_fields.get(file_field_id, {}).get('value', '') or metadata.get(file_field_id, '')
@@ -1782,15 +1787,22 @@ def undo_action(action_id):
             field = action.field
             old_value = action.old_values[filepath]
             
-            try:
-                apply_metadata_to_file(filepath, {field: old_value})
-                files_updated += 1
-            except Exception as e:
-                errors.append(f"{os.path.basename(filepath)}: {str(e)}")
+            if field and field.startswith('PRIV:'):
+                # Private binary frames aren't kept in history, so they can't be put back
+                errors.append(f"{os.path.basename(filepath)}: private binary data ({field}) can't be restored")
+            else:
+                try:
+                    apply_metadata_to_file(filepath, {field: old_value})
+                    files_updated += 1
+                except Exception as e:
+                    errors.append(f"{os.path.basename(filepath)}: {str(e)}")
         
         elif action.action_type == ActionType.BATCH_DELETE_FIELD:
             # Undo batch field deletion by restoring fields
             for filepath in action.files:
+                if action.field and action.field.startswith('PRIV:'):
+                    errors.append(f"{os.path.basename(filepath)}: private binary data ({action.field}) can't be restored")
+                    continue
                 try:
                     old_value = action.old_values.get(filepath, '')
                     if old_value:

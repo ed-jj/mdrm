@@ -153,7 +153,9 @@ window.MetadataRemote.API = {
     
     // Delete metadata field
     async deleteMetadataField(filepath, fieldId) {
-        const url = `/metadata/${encodeURIComponent(filepath)}/${fieldId.replace(/\//g, '__')}`;
+        // The field name is sent encoded: names can contain '#', '?', '%' or binary bytes
+        // (e.g. PRIV:WM/... frames) that would otherwise break the URL
+        const url = `/metadata/${encodeURIComponent(filepath)}/${encodeURIComponent(fieldId.replace(/\//g, '__'))}`;
         return this.call(url, {
             method: 'DELETE'
         });

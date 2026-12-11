@@ -25,7 +25,7 @@ Licensed under LGPL-2.1+ for audio metadata operations.
 import os
 import base64
 import logging
-from typing import Dict, Any, Optional, Union, Tuple
+from typing import Dict, Any, List, Optional, Union, Tuple
 import unicodedata
 
 from mutagen import File
@@ -1561,6 +1561,25 @@ class MutagenHandler:
             # Skip APIC frames (album art) since they're handled separately
             if frame_id.startswith('APIC'):
                 continue
+
+            # PRIV frames (private app data, e.g. Windows Media Player's PRIV:WM/...):
+            # the mutagen key ends in raw binary bytes, so list them by owner only.
+            # delete_field() matches PRIV:<owner> against the frames in each file.
+            if frame_id.startswith('PRIV:'):
+                owner = self.priv_owner(frame_id)
+                key = f'PRIV:{owner}'
+                size = len(getattr(frame, 'data', b'') or b'')
+                if key in fields:
+                    size += fields[key].get('_bytes', 0)
+                fields[key] = {
+                    'field_name': key,
+                    'display_name': key,
+                    'is_editable': False,
+                    'field_type': 'binary',
+                    'value': f'Private binary data ({size} bytes)',
+                    '_bytes': size
+                }
+                continue
                 
             field_info = {
                 'field_name': frame_id,
@@ -2078,6 +2097,32 @@ class MutagenHandler:
             logger.error(f"Error writing custom APEv2 field: {e}")
             return False
     
+    @staticmethod
+    def priv_owner(field_id: str) -> Optional[str]:
+        """'PRIV:WM/WMContentID:<binary>' -> 'WM/WMContentID' (None if not a PRIV key)"""
+        if not field_id.startswith('PRIV:'):
+            return None
+        return field_id[5:].split(':', 1)[0]
+
+    def find_priv_keys(self, keys, field_id: str) -> List[str]:
+        """Keys in `keys` that are PRIV frames with the same owner as field_id"""
+        owner = self.priv_owner(field_id)
+        if owner is None:
+            return []
+        return [k for k in keys if k == field_id or k == f'PRIV:{owner}' or k.startswith(f'PRIV:{owner}:')]
+
+    def _delete_priv_frames(self, audio_file, field_id: str) -> bool:
+        tags = audio_file.tags
+        if tags is None:
+            return True
+        keys = self.find_priv_keys(list(tags.keys()), field_id)
+        if not keys:
+            return True  # nothing to delete in this file
+        for key in keys:
+            del tags[key]
+        audio_file.save()
+        return True
+
     def delete_field(self, filepath: str, field_id: str) -> bool:
         """
         Delete a metadata field from an audio file with format-aware field name handling
@@ -2102,6 +2147,11 @@ class MutagenHandler:
             if audio_file is None:
                 logger.error("Could not open file with Mutagen")
                 return False
+
+            # ID3 PRIV frames (e.g. Windows Media Player's PRIV:WM/WMContentID:<binary>):
+            # the key includes binary data that differs per file, so match on the owner
+            if field_id.startswith('PRIV:') and isinstance(audio_file, (MP3, WAVE)):
+                return self._delete_priv_frames(audio_file, field_id)
 
             # Extract semantic name from field_id
             source_format = self._guess_source_format(field_id)
