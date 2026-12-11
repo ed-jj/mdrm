@@ -250,6 +250,16 @@
             }
             
             // Ticking tags in Extended metadata fields updates "Delete selected tags (n)"
+            // Save / Reset only appear while there are unsaved edits
+            const refreshSave = () => this.updateSaveButtons();
+            document.addEventListener('input', refreshSave, true);
+            document.addEventListener('change', refreshSave, true);
+            document.addEventListener('click', () => setTimeout(refreshSave, 0), true);
+            setInterval(() => {
+                const section = document.getElementById('metadata-section');
+                if (section && section.style.display !== 'none') refreshSave();
+            }, 600);
+
             document.addEventListener('change', (e) => {
                 if (e.target.classList && e.target.classList.contains('field-select')) {
                     this.updateDeleteSelectedBar();
@@ -452,6 +462,7 @@
                 } else if (result.status === 'success') {
                     saved = true;
                     showButtonStatus(button, 'Saved!', 'success', 3000);
+                    this._keepSaveButtonsUntil = Date.now() + 3000;
                     
                     Object.keys(data).forEach(key => {
                         if (key !== 'art' && key !== 'removeArt') {
@@ -511,6 +522,18 @@
          * (standard, panel and extended fields, and pending album art)
          * @returns {boolean}
          */
+        /**
+         * Show "Save all fields to file" and "Reset" only while there are unsaved edits.
+         * After a save they stay a moment longer so "Saved!" can be seen.
+         */
+        updateSaveButtons() {
+            const box = document.querySelector('#metadata-section .buttons');
+            if (!box) return;
+            const busy = box.querySelector('.btn-status.processing, .btn-status.success, .btn-status.error, .btn-status.warning');
+            const show = !!busy || Date.now() < (this._keepSaveButtonsUntil || 0) || this.hasUnsavedChanges();
+            box.classList.toggle('no-changes', !show);
+        },
+
         hasUnsavedChanges() {
             if (!State.currentFile) return false;
             if (State.pendingAlbumArt) return true;

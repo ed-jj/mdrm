@@ -573,3 +573,6 @@ html .image-rename-btn:disabled { opacity: 0.6; cursor: default; }
     padding: 0.4rem 0.8rem; font-size: 0.75rem; cursor: pointer;
     white-space: nowrap; position: relative; overflow: hidden; font-family: inherit;
 }
+
+/* "Save all fields to file" / "Reset": only while there are unsaved edits */
+#metadata-section .buttons.no-changes { display: none !important; }
