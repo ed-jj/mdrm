@@ -39,7 +39,8 @@
         instanceId: newInstanceId,
         
         // Configuration
-        INLINE_TO_MODAL_THRESHOLD: 100,
+        // Tag fields now grow to show long values, so they never switch to the popup
+        INLINE_TO_MODAL_THRESHOLD: Infinity,
         MODAL_TO_INLINE_THRESHOLD: 80,
         DEBOUNCE_DELAY: 300,
         

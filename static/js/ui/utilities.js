@@ -21,6 +21,16 @@
  * General UI helpers and formatting utilities
  */
 
+// Tag fields are auto-growing <textarea class="tag-field"> elements (so long values wrap
+// and show in full); other single-line boxes are <input type="text">. Code that used to
+// test for text inputs uses this so both count.
+window.MetadataRemote = window.MetadataRemote || {};
+window.MetadataRemote.isTextField = function(el) {
+    return !!el && ((el.tagName === 'INPUT' && el.type === 'text') ||
+        (el.tagName === 'TEXTAREA' && el.classList.contains('tag-field')));
+};
+window.MetadataRemote.TEXT_FIELDS = ':is(input[type="text"], textarea.tag-field)';
+
 (function() {
     // Create namespace if it doesn't exist
     window.MetadataRemote = window.MetadataRemote || {};

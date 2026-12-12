@@ -263,12 +263,20 @@
             // Ticking tags in Extended metadata fields updates "Delete selected tags (n)"
             // Save / Reset only appear while there are unsaved edits
             const refreshSave = () => this.updateSaveButtons();
+            document.addEventListener('input', (e) => {
+                if (e.target.classList && e.target.classList.contains('tag-field')) this.autosizeFields();
+            }, true);
+            window.addEventListener('resize', () => this.autosizeFields());
             document.addEventListener('input', refreshSave, true);
             document.addEventListener('change', refreshSave, true);
             document.addEventListener('click', () => setTimeout(refreshSave, 0), true);
             setInterval(() => {
                 const section = document.getElementById('metadata-section');
-                if (section && section.style.display !== 'none') refreshSave();
+                if (section && section.style.display !== 'none') {
+                    refreshSave();
+                    // catches values set by code (Reset, Undo, suggestions, ...) and newly shown sections
+                    this.autosizeFields();
+                }
             }, 600);
 
             document.addEventListener('change', (e) => {
@@ -426,7 +434,7 @@
                                    document.querySelector(`[data-field="${fieldId}"]`);
                     
                     if (element) {
-                        if (element.tagName === 'INPUT' && !element.disabled) {
+                        if (window.MetadataRemote.isTextField(element) && !element.disabled) {
                             // It's an input field - get the current value
                             data[fieldId] = element.value === ' ' ? '' : element.value;
                         } else if (element.tagName === 'BUTTON') {
@@ -525,7 +533,7 @@
             if (previouslyFocused && previouslyFocused.id && document.getElementById(previouslyFocused.id)) {
                 const element = document.getElementById(previouslyFocused.id);
                 element.focus();
-                if (element.tagName === 'INPUT') {
+                if (window.MetadataRemote.isTextField(element)) {
                     element.dataset.editing = 'false';
                     element.readOnly = true;
                 }
@@ -539,6 +547,25 @@
          * (standard, panel and extended fields, and pending album art)
          * @returns {boolean}
          */
+        /**
+         * Grow tag fields (auto-height textareas) to fit their text. Only boxes whose text
+         * or width changed since last time are measured, so this is cheap to call often.
+         * @param {boolean} force - re-measure every box
+         */
+        autosizeFields(force = false) {
+            document.querySelectorAll('#metadata-section textarea.tag-field').forEach(el => {
+                if (!el.offsetParent) return; // hidden (collapsed section / other tab)
+                const width = el.clientWidth;
+                if (!force && el._fitValue === el.value && el._fitWidth === width) return;
+                const cs = getComputedStyle(el);
+                const borders = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+                el.style.height = 'auto';
+                el.style.height = (el.scrollHeight + borders) + 'px';
+                el._fitValue = el.value;
+                el._fitWidth = width;
+            });
+        },
+
         /**
          * Show "Save all fields to file" and "Reset" only while there are unsaved edits.
          * After a save they stay a moment longer so "Saved!" can be seen.
@@ -566,7 +593,7 @@
             
             if (this.getChangedPanelFields().length > 0) return true;
             
-            const dynamicInputs = document.querySelectorAll('#dynamic-fields-container input[data-dynamic="true"]');
+            const dynamicInputs = document.querySelectorAll('#dynamic-fields-container :is(input, textarea)[data-dynamic="true"]');
             return Array.from(dynamicInputs).some(input => {
                 const info = dynamicFields.get(input.dataset.field);
                 if (input.disabled || (info && !info.is_editable)) {
@@ -656,7 +683,7 @@
                 if (previouslyFocused && previouslyFocused.id && document.getElementById(previouslyFocused.id)) {
                     const element = document.getElementById(previouslyFocused.id);
                     element.focus();
-                    if (element.tagName === 'INPUT') {
+                    if (window.MetadataRemote.isTextField(element)) {
                         element.dataset.editing = 'false';
                         element.readOnly = true;
                     }
@@ -680,7 +707,7 @@
             const button = document.querySelector(`.apply-file-btn[data-field="${field}"]`);
             
             // Find input by data-field attribute (works for both standard and dynamic fields)
-            const input = document.querySelector(`input[data-field="${field}"]`);
+            const input = document.querySelector(`:is(input, textarea)[data-field="${field}"]`);
             
             if (!input) {
                 return;
@@ -755,7 +782,7 @@
             const button = document.querySelector(`.apply-folder-btn-new[data-field="${field}"]`);
             
             // Find input by data-field attribute (works for both standard and dynamic fields)
-            const input = document.querySelector(`input[data-field="${field}"]`);
+            const input = document.querySelector(`:is(input, textarea)[data-field="${field}"]`);
             
             if (!input) return;
             
@@ -961,9 +988,8 @@
                     </button>
                 </div>
                 <div class="input-wrapper">
-                    <input type="text" id="panel-${name}" placeholder="${info.placeholder}" 
-                           data-field="${name}" data-panel="true" value="${escapeHtml(value || '')}" 
-                           readonly data-editing="false">
+                    <textarea class="tag-field" rows="1" id="panel-${name}" placeholder="${info.placeholder}" 
+                           data-field="${name}" data-panel="true" readonly data-editing="false">${escapeHtml(value || '')}</textarea>
                 </div>
             `;
         },
@@ -1034,7 +1060,7 @@
                     item.classList.toggle('visible', hasChanged);
                     item.style.display = hasChanged ? 'flex' : 'none';
                 }
-                const anyChanged = Array.from(row.querySelectorAll('input[data-panel="true"]'))
+                const anyChanged = Array.from(row.querySelectorAll(':is(input, textarea)[data-panel="true"]'))
                     .some(inp => inp.value !== (panelOriginals[inp.dataset.field] || ''));
                 block.classList.toggle('visible', anyChanged);
                 block.style.display = anyChanged ? 'block' : 'none';
@@ -1126,17 +1152,10 @@
         },
         
         renderStandardField(container, field, info, value) {
-            const isOversized = value && value.length >= 100;
-            
-            // Create the field element (input or button based on size)
-            let fieldElement;
-            if (isOversized) {
-                fieldElement = `<button type="button" id="${field}" class="oversized-field-button" 
-                                       data-field="${field}" data-value="${escapeHtml(value || '')}">Click to view/edit</button>`;
-            } else {
-                fieldElement = `<input type="text" id="${field}" placeholder="${info.placeholder}" 
-                                      data-field="${field}" value="${escapeHtml(value || '')}" readonly data-editing="false">`;
-            }
+            // Long values are no longer moved into a popup: the box grows to show everything
+            const isOversized = false;
+            const fieldElement = `<textarea class="tag-field" rows="1" id="${field}" placeholder="${info.placeholder}" 
+                                      data-field="${field}" readonly data-editing="false">${escapeHtml(value || '')}</textarea>`;
             
             const fieldHtml = `
                 <div class="form-group-with-button standard-field">
@@ -1380,6 +1399,9 @@
             
             // Update keyboard navigation
             this.updateNavigableElements();
+            
+            // Grow long values once the boxes are laid out
+            requestAnimationFrame(() => this.autosizeFields(true));
         },
         
         /**
@@ -1392,25 +1414,16 @@
             // Create a unique safe ID for use in HTML id attributes
             const safeId = 'field_' + Math.random().toString(36).substr(2, 9);
             
-            // Determine if this field should be rendered as oversized
-            const isOversized = fieldInfo.value && fieldInfo.value.length >= 100;
-            
-            // Create the field element (input or button based on size)
-            let fieldElement;
-            if (isOversized) {
-                fieldElement = `<button type="button" id="dynamic-${safeId}" class="oversized-field-button" 
-                                       data-field="${escapeHtml(fieldId)}" data-value="${escapeHtml(fieldInfo.value || '')}">Click to view/edit</button>`;
-            } else {
-                fieldElement = `<input type="text" 
+            // Long values are no longer moved into a popup: the box grows to show everything
+            const isOversized = false;
+            const fieldElement = `<textarea class="tag-field" rows="1"
                                      id="dynamic-${safeId}" 
                                      placeholder="${fieldInfo.is_editable ? escapeHtml(`Enter ${fieldInfo.display_name}`) : ''}"
                                      data-field="${escapeHtml(fieldId)}"
                                      data-dynamic="true"
                                      data-editing="false"
-                                     value="${escapeHtml(fieldInfo.value || '')}"
                                      ${!fieldInfo.is_editable ? 'readonly' : ''}
-                                     ${fieldInfo.field_type === 'binary' ? 'disabled' : ''}>`;
-            }
+                                     ${fieldInfo.field_type === 'binary' ? 'disabled' : ''}>${escapeHtml(fieldInfo.value || '')}</textarea>`;
             
             const fieldHtml = `
                 <div class="form-group-with-button dynamic-field" data-field-id="${escapeHtml(fieldId)}" data-safe-id="${safeId}">
@@ -1621,6 +1634,7 @@
                 toggle.setAttribute('aria-expanded', 'false');
                 icon.textContent = '▶';
             }
+            this.autosizeFields();
         },
         
         /**
@@ -1636,6 +1650,7 @@
             toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
             icon.textContent = open ? '▼' : '▶';
             this.updateNavigableElements();
+            this.autosizeFields();
         },
 
         /** Tick / untick every Extended metadata field (opens the section when ticking) */
@@ -1940,7 +1955,7 @@
                             }
                             
                             // Attach event listeners to the new field
-                            const newFieldInputs = dynamicFieldsContainer.querySelectorAll(`input[data-field="${fieldName}"]`);
+                            const newFieldInputs = dynamicFieldsContainer.querySelectorAll(`:is(input, textarea)[data-field="${fieldName}"]`);
                             newFieldInputs.forEach(input => {
                                 if (input && !input.disabled) {
                                     this.attachFieldEventListeners(input, fieldName);
@@ -1964,7 +1979,7 @@
                         
                         if (newFieldElement) {
                             newFieldElement.focus();
-                            if (newFieldElement.tagName === 'INPUT') {
+                            if (window.MetadataRemote.isTextField(newFieldElement)) {
                                 newFieldElement.dataset.editing = 'true';
                                 newFieldElement.readOnly = false;
                             }
@@ -2043,7 +2058,7 @@
             // Try to find input by id first, then by data-field attribute
             let input = document.getElementById(fieldId);
             if (!input) {
-                input = document.querySelector(`input[data-field="${fieldId}"]`);
+                input = document.querySelector(`:is(input, textarea)[data-field="${fieldId}"]`);
             }
             
             if (input && input.dataset.editing === 'true') {
@@ -2109,7 +2124,7 @@
                         // Try to find field by id first, then by data-field attribute
                         let field = document.getElementById(fieldId);
                         if (!field) {
-                            field = document.querySelector(`input[data-field="${fieldId}"]`);
+                            field = document.querySelector(`:is(input, textarea)[data-field="${fieldId}"]`);
                         }
                         if (field) field.focus();
                         break;
@@ -2122,7 +2137,7 @@
                         if (prevField) {
                             prevField.focus();
                             // If it's an input field, ensure it's in non-edit mode
-                            if (prevField.tagName === 'INPUT' && prevField.dataset.editing) {
+                            if (window.MetadataRemote.isTextField(prevField) && prevField.dataset.editing) {
                                 prevField.dataset.editing = 'false';
                                 prevField.readOnly = true;
                             }
@@ -2145,7 +2160,7 @@
             if (!metadataSection) return null;
             
             // Get all visible, enabled text inputs
-            const allFields = Array.from(metadataSection.querySelectorAll('input[type="text"]:not([disabled])')).filter(
+            const allFields = Array.from(metadataSection.querySelectorAll(':is(input[type="text"], textarea.tag-field):not([disabled])')).filter(
                 field => field.offsetParent !== null  // Check if visible
             );
             
@@ -2177,7 +2192,7 @@
             if (!metadataSection) return null;
             
             // Get all visible, enabled text inputs
-            const allFields = Array.from(metadataSection.querySelectorAll('input[type="text"]:not([disabled])')).filter(
+            const allFields = Array.from(metadataSection.querySelectorAll(':is(input[type="text"], textarea.tag-field):not([disabled])')).filter(
                 field => field.offsetParent !== null  // Check if visible
             );
             
@@ -2214,7 +2229,7 @@
                                                 existingBtn.closest('.form-group-with-button');
                     if (existingFieldElement) {
                         const existingFieldId = existingFieldElement.dataset.fieldId || 
-                                              existingFieldElement.querySelector('input[data-field]')?.dataset.field;
+                                              existingFieldElement.querySelector(':is(input, textarea)[data-field]')?.dataset.field;
                         if (existingFieldId) {
                             this.cancelDelete(existingFieldId);
                         }
@@ -2502,7 +2517,7 @@
                     if (elementToFocus) {
                         elementToFocus.focus();
                         // Ensure input fields are in non-edit mode
-                        if (elementToFocus.tagName === 'INPUT') {
+                        if (window.MetadataRemote.isTextField(elementToFocus)) {
                             elementToFocus.dataset.editing = 'false';
                             elementToFocus.readOnly = true;
                         }
@@ -2627,7 +2642,7 @@
                             if (elementToFocus) {
                                 elementToFocus.focus();
                                 // Ensure input fields are in non-edit mode
-                                if (elementToFocus.tagName === 'INPUT' && elementToFocus.dataset.editing) {
+                                if (window.MetadataRemote.isTextField(elementToFocus) && elementToFocus.dataset.editing) {
                                     elementToFocus.dataset.editing = 'false';
                                     elementToFocus.readOnly = true;
                                 }
