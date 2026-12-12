@@ -1366,8 +1366,10 @@
                         return;
                     }
                     
-                    // Skip standard fields (they're already rendered)
-                    if (!this.isStandardField(fieldId)) {
+                    // Skip standard fields (they're already rendered). The server leaves the real
+                    // main-field tags out of all_fields, so only an exact match is skipped: an extra
+                    // tag such as DISC (next to DISCNUMBER) is shown here
+                    if (!standardFields.includes(fieldId)) {
                         if (audioPropertyName(fieldId) && audioFieldsContainer) {
                             audioEntries.push([fieldId, fieldInfo]);
                         } else {

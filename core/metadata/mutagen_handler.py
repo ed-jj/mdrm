@@ -1621,9 +1621,10 @@ class MutagenHandler:
             'TRACKNUMBER', 'DISCNUMBER', 'COMPOSER'
         }
         
+        standard_lower = {name.lower() for name in standard_field_names}
         for field_name, value in audio_file.items():
-            # Skip standard fields to avoid duplicates
-            if field_name in standard_field_names:
+            # Skip standard fields to avoid duplicates (any letter case)
+            if field_name.lower() in standard_lower:
                 continue
             
             # Skip album art field
@@ -1652,6 +1653,14 @@ class MutagenHandler:
             # Validate before adding
             if not self._is_valid_field(field_name, field_info.get('value', '')):
                 continue
+            
+            # Extra tags named like mdrm's own field names (e.g. a stray DISC or TRACK
+            # next to DISCNUMBER / TRACKNUMBER) get an upper-case id, so they're shown
+            # in Extended fields and saving / deleting them can't touch the real
+            # DISCNUMBER / TRACKNUMBER. Vorbis names ignore case, so it's the same tag.
+            if field_name.lower() in self.INTERNAL_FIELD_NAMES:
+                field_name = field_name.upper()
+                field_info['field_name'] = field_name
             
             fields[field_name] = field_info
         
@@ -1762,9 +1771,10 @@ class MutagenHandler:
             'Year', 'Genre', 'Track', 'Disc', 'Composer'
         }
         
+        standard_lower = {name.lower() for name in standard_field_names}
         for field_name, value in audio_file.items():
-            # Skip standard fields to avoid duplicates
-            if field_name in standard_field_names:
+            # Skip standard fields to avoid duplicates (APEv2 names ignore case)
+            if field_name.lower() in standard_lower:
                 continue
                 
             field_info = {
@@ -2098,6 +2108,8 @@ class MutagenHandler:
     # is split back into separate values for Genre, and for any tag that already has
     # several values in the file; otherwise it is written as typed.
     MULTI_VALUE_SEPARATOR = '; '
+    # mdrm's own names for the main fields (keys of tag_mappings)
+    INTERNAL_FIELD_NAMES = {'title', 'artist', 'album', 'albumartist', 'date', 'genre', 'composer', 'track', 'disc'}
     MULTI_VALUE_ALWAYS = {'genre', 'tcon', '\xa9gen', 'wm/genre'}
 
     @staticmethod
