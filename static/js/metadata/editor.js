@@ -50,7 +50,7 @@
         'album': { display: 'Album', placeholder: 'Enter album' },
         'albumartist': { display: 'Album Artist', placeholder: 'Enter album artist' },
         'composer': { display: 'Composer', placeholder: 'Enter composer' },
-        'genre': { display: 'Genre', placeholder: 'Enter genre' },
+        'genre': { display: 'Genre', placeholder: 'Enter genre (several: Grime; Pop)' },
         'track': { display: 'Track #', placeholder: 'Enter track number', group: 'numbers' },
         'disc': { display: 'Disc #', placeholder: 'Enter CD number', group: 'numbers' },
         'date': { display: 'Year', placeholder: 'Enter year', group: 'numbers' }

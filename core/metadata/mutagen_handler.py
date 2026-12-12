@@ -610,7 +610,7 @@ class MutagenHandler:
             # MP3 uses ID3 tags
             for field, tag_name in tag_map.items():
                 if tag_name in audio_file:
-                    value = str(audio_file[tag_name][0]) if audio_file[tag_name] else ''
+                    value = self.join_values(audio_file[tag_name])
                     metadata[field] = value
         
         elif isinstance(audio_file, (OggVorbis, OggOpus, FLAC)):
@@ -621,9 +621,9 @@ class MutagenHandler:
                     tag_name = tag_name.lower()
                 if tag_name in audio_file:
                     value = audio_file[tag_name]
-                    # Vorbis comments can be lists
+                    # Vorbis comments can be lists (e.g. two GENRE entries): show them all
                     if isinstance(value, list):
-                        value = value[0] if value else ''
+                        value = self.join_values(value)
                     metadata[field] = str(value)
         
         elif isinstance(audio_file, MP4):
@@ -631,21 +631,18 @@ class MutagenHandler:
             for field, atom in tag_map.items():
                 if atom in audio_file:
                     value = audio_file[atom]
-                    if isinstance(value, list):
-                        value = value[0]
                     # Special handling for track/disc tuples
-                    if field in ['track', 'disc'] and isinstance(value, tuple):
-                        value = str(value[0]) if value[0] else ''
+                    if field in ['track', 'disc'] and isinstance(value, list) and value and isinstance(value[0], tuple):
+                        value = str(value[0][0]) if value[0][0] else ''
+                    elif isinstance(value, list):
+                        value = self.join_values(value)
                     metadata[field] = str(value)
         
         elif isinstance(audio_file, ASF):
             # WMA/ASF
             for field, tag_name in tag_map.items():
                 if tag_name in audio_file:
-                    value = audio_file[tag_name]
-                    if isinstance(value, list):
-                        value = value[0]
-                    metadata[field] = str(value.value) if hasattr(value, 'value') else str(value)
+                    metadata[field] = self.join_values(audio_file[tag_name])
         
         elif isinstance(audio_file, WAVE):
             # WAV uses ID3 tags in Mutagen
@@ -655,7 +652,7 @@ class MutagenHandler:
                         tag = audio_file.tags[tag_name]
                         if hasattr(tag, 'text'):
                             # ID3 text frames
-                            metadata[field] = str(tag.text[0]) if tag.text else ''
+                            metadata[field] = self.join_values(tag.text)
                         else:
                             metadata[field] = str(tag[0]) if tag else ''
         
@@ -666,7 +663,7 @@ class MutagenHandler:
                     value = audio_file[tag_name]
                     # APEv2 tags can be lists
                     if isinstance(value, list):
-                        value = value[0] if value else ''
+                        value = self.join_values(value)
                     metadata[field] = str(value)
         
         # Normalize single spaces to empty strings for UI display
@@ -699,7 +696,7 @@ class MutagenHandler:
             # MP3 uses ID3 tags
             for field, tag_name in tag_map.items():
                 if tag_name in audio_file:
-                    value = str(audio_file[tag_name][0]) if audio_file[tag_name] else ''
+                    value = self.join_values(audio_file[tag_name])
                     if value:  # Only include non-empty values
                         metadata[field] = value
         
@@ -711,9 +708,9 @@ class MutagenHandler:
                     tag_name = tag_name.lower()
                 if tag_name in audio_file:
                     value = audio_file[tag_name]
-                    # Vorbis comments can be lists
+                    # Vorbis comments can be lists (e.g. two GENRE entries): show them all
                     if isinstance(value, list):
-                        value = value[0] if value else ''
+                        value = self.join_values(value)
                     if value:  # Only include non-empty values
                         metadata[field] = str(value)
         
@@ -722,11 +719,11 @@ class MutagenHandler:
             for field, atom in tag_map.items():
                 if atom in audio_file:
                     value = audio_file[atom]
-                    if isinstance(value, list):
-                        value = value[0]
                     # Special handling for track/disc tuples
-                    if field in ['track', 'disc'] and isinstance(value, tuple):
-                        value = str(value[0]) if value[0] else ''
+                    if field in ['track', 'disc'] and isinstance(value, list) and value and isinstance(value[0], tuple):
+                        value = str(value[0][0]) if value[0][0] else ''
+                    elif isinstance(value, list):
+                        value = self.join_values(value)
                     if value:  # Only include non-empty values
                         metadata[field] = str(value)
         
@@ -734,10 +731,7 @@ class MutagenHandler:
             # WMA/ASF
             for field, tag_name in tag_map.items():
                 if tag_name in audio_file:
-                    value = audio_file[tag_name]
-                    if isinstance(value, list):
-                        value = value[0]
-                    value_str = str(value.value) if hasattr(value, 'value') else str(value)
+                    value_str = self.join_values(audio_file[tag_name])
                     if value_str:  # Only include non-empty values
                         metadata[field] = value_str
         
@@ -749,7 +743,7 @@ class MutagenHandler:
                         tag = audio_file.tags[tag_name]
                         if hasattr(tag, 'text'):
                             # ID3 text frames
-                            value = str(tag.text[0]) if tag.text else ''
+                            value = self.join_values(tag.text)
                         else:
                             value = str(tag[0]) if tag else ''
                         if value:  # Only include non-empty values
@@ -762,7 +756,7 @@ class MutagenHandler:
                     value = audio_file[tag_name]
                     # APEv2 tags can be lists
                     if isinstance(value, list):
-                        value = value[0] if value else ''
+                        value = self.join_values(value)
                     if value:  # Only include non-empty values
                         metadata[field] = str(value)
         
@@ -867,23 +861,23 @@ class MutagenHandler:
                     
                     # Create appropriate ID3 frames
                     if tag_name == 'TPE1':
-                        audio_file.tags[tag_name] = TPE1(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TPE1(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                     elif tag_name == 'TPE2':
-                        audio_file.tags[tag_name] = TPE2(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TPE2(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                     elif tag_name == 'TIT2':
-                        audio_file.tags[tag_name] = TIT2(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TIT2(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                     elif tag_name == 'TALB':
-                        audio_file.tags[tag_name] = TALB(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TALB(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                     elif tag_name == 'TDRC':
-                        audio_file.tags[tag_name] = TDRC(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TDRC(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                     elif tag_name == 'TCON':
-                        audio_file.tags[tag_name] = TCON(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TCON(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                     elif tag_name == 'TRCK':
-                        audio_file.tags[tag_name] = TRCK(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TRCK(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                     elif tag_name == 'TPOS':
-                        audio_file.tags[tag_name] = TPOS(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TPOS(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                     elif tag_name == 'TCOM':
-                        audio_file.tags[tag_name] = TCOM(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TCOM(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                 
                 # Handle all other standard ID3 frames dynamically
                 for frame_id, value in standard_fields.items():
@@ -905,7 +899,7 @@ class MutagenHandler:
                                 value = ' '  # Use space placeholder for empty fields
                             
                             try:
-                                audio_file.tags[frame_id] = frame_class(encoding=3, text=value)
+                                audio_file.tags[frame_id] = frame_class(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, frame_id), frame_id))
                             except Exception as e:
                                 logger.warning(f"Failed to create frame {frame_id}: {e}")
                         else:
@@ -929,7 +923,7 @@ class MutagenHandler:
                     audio_file.tags[txxx_key] = TXXX(
                         encoding=3,  # UTF-8
                         desc=field,
-                        text=[value]
+                        text=self._mv(value, self._id3_current(audio_file.tags, txxx_key), field)
                     )
             
             elif isinstance(audio_file, (OggVorbis, OggOpus, FLAC)):
@@ -955,7 +949,7 @@ class MutagenHandler:
                     if not value:
                         audio_file[tag_name] = ' '
                     else:
-                        audio_file[tag_name] = value
+                        audio_file[tag_name] = self._mv(value, audio_file.get(tag_name), tag_name)
                 
                 # Handle custom fields - Vorbis comments are flexible
                 for field, value in custom_fields.items():
@@ -969,7 +963,7 @@ class MutagenHandler:
                     if not value:
                         audio_file[field_key] = ' '
                     else:
-                        audio_file[field_key] = value
+                        audio_file[field_key] = self._mv(value, audio_file.get(field_key), field_key)
             
             elif isinstance(audio_file, MP4):
                 # MP4 atoms - handle standard fields
@@ -1005,7 +999,7 @@ class MutagenHandler:
                         except:
                             audio_file[atom] = [value]
                     else:
-                        audio_file[atom] = [value]
+                        audio_file[atom] = self._mv(value, audio_file.get(atom), atom)
                 
                 # Handle custom fields using freeform atoms
                 for field, value in custom_fields.items():
@@ -1023,7 +1017,7 @@ class MutagenHandler:
                         value = ' '
                     
                     # MP4 freeform atoms store bytes
-                    audio_file[key] = [value.encode('utf-8')]
+                    audio_file[key] = [v.encode('utf-8') for v in self._mv(value, audio_file.get(key), key)]
             
             elif isinstance(audio_file, ASF):
                 # WMA/ASF - handle standard fields
@@ -1042,7 +1036,7 @@ class MutagenHandler:
                     if not value:
                         value = ' '
                     
-                    audio_file[tag_name] = value
+                    audio_file[tag_name] = self._mv(value, audio_file.get(tag_name), tag_name)
                 
                 # Handle custom fields - ASF uses WM/ prefix for extended attributes
                 for field, value in custom_fields.items():
@@ -1055,7 +1049,7 @@ class MutagenHandler:
                     if not value:
                         value = ' '
                     
-                    audio_file[field_key] = value
+                    audio_file[field_key] = self._mv(value, audio_file.get(field_key), field_key)
             
             elif isinstance(audio_file, WAVE):
                 # WAV uses ID3 tags in Mutagen
@@ -1081,23 +1075,23 @@ class MutagenHandler:
                     
                     # Create appropriate ID3 frames (same as MP3)
                     if tag_name == 'TPE1':
-                        audio_file.tags[tag_name] = TPE1(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TPE1(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                     elif tag_name == 'TPE2':
-                        audio_file.tags[tag_name] = TPE2(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TPE2(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                     elif tag_name == 'TIT2':
-                        audio_file.tags[tag_name] = TIT2(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TIT2(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                     elif tag_name == 'TALB':
-                        audio_file.tags[tag_name] = TALB(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TALB(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                     elif tag_name == 'TDRC':
-                        audio_file.tags[tag_name] = TDRC(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TDRC(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                     elif tag_name == 'TCON':
-                        audio_file.tags[tag_name] = TCON(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TCON(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                     elif tag_name == 'TRCK':
-                        audio_file.tags[tag_name] = TRCK(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TRCK(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                     elif tag_name == 'TPOS':
-                        audio_file.tags[tag_name] = TPOS(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TPOS(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                     elif tag_name == 'TCOM':
-                        audio_file.tags[tag_name] = TCOM(encoding=3, text=value)
+                        audio_file.tags[tag_name] = TCOM(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, tag_name), tag_name))
                 
                 # Handle all other standard ID3 frames dynamically (same as MP3)
                 for frame_id, value in standard_fields.items():
@@ -1119,7 +1113,7 @@ class MutagenHandler:
                                 value = ' '  # Use space placeholder for empty fields
                             
                             try:
-                                audio_file.tags[frame_id] = frame_class(encoding=3, text=value)
+                                audio_file.tags[frame_id] = frame_class(encoding=3, text=self._mv(value, self._id3_current(audio_file.tags, frame_id), frame_id))
                             except Exception as e:
                                 logger.warning(f"Failed to create frame {frame_id}: {e}")
                         else:
@@ -1143,7 +1137,7 @@ class MutagenHandler:
                     audio_file.tags[txxx_key] = TXXX(
                         encoding=3,  # UTF-8
                         desc=field,
-                        text=[value]
+                        text=self._mv(value, self._id3_current(audio_file.tags, txxx_key), field)
                     )
             
             elif isinstance(audio_file, WavPack):
@@ -1163,7 +1157,7 @@ class MutagenHandler:
                     if not value:
                         value = ' '
                     
-                    audio_file[tag_name] = value
+                    audio_file[tag_name] = self._mv(value, audio_file.get(tag_name), tag_name)
                 
                 # Handle custom fields - APEv2 tags are straightforward
                 for field, value in custom_fields.items():
@@ -1173,7 +1167,7 @@ class MutagenHandler:
                     if not value:
                         value = ' '
                     
-                    audio_file[field] = value
+                    audio_file[field] = self._mv(value, audio_file.get(field), field)
             
             # M4B Audiobook Format Handling
             # M4B files require special treatment:
@@ -1590,7 +1584,7 @@ class MutagenHandler:
             
             # Handle different frame types
             if hasattr(frame, 'text'):
-                text_value = str(frame.text[0]) if frame.text else ''
+                text_value = self.join_values(frame.text) if frame.text else ''
                 field_info['value'] = text_value
             elif frame_id.startswith('APIC') or hasattr(frame, 'data'):
                 field_info['value'] = 'Unsupported Content type'
@@ -1599,7 +1593,7 @@ class MutagenHandler:
             elif frame_id.startswith('TXXX:'):
                 # Handle TXXX frames specially
                 if hasattr(frame, 'text'):
-                    text_value = str(frame.text[0]) if frame.text else ''
+                    text_value = self.join_values(frame.text) if frame.text else ''
                     field_info['value'] = text_value
                 else:
                     field_info['value'] = str(frame)
@@ -1647,9 +1641,9 @@ class MutagenHandler:
                 'field_type': 'text'
             }
             
-            # Vorbis comments can be lists
+            # Vorbis comments can be lists (several entries with the same name)
             if isinstance(value, list):
-                text_value = str(value[0]) if value else ''
+                text_value = self.join_values(value)
             else:
                 text_value = str(value)
             
@@ -1694,14 +1688,16 @@ class MutagenHandler:
                 elif isinstance(value[0], bytes):
                     # Binary data or text
                     try:
-                        text_value = value[0].decode('utf-8')
+                        for item in value:
+                            item.decode('utf-8')
+                        text_value = self.join_values(value)
                         field_info['value'] = text_value
                     except:
                         field_info['value'] = 'Unsupported Content type'
                         field_info['is_editable'] = False
                         field_info['field_type'] = 'binary'
                 else:
-                    text_value = str(value[0])
+                    text_value = self.join_values(value)
                     field_info['value'] = text_value
             else:
                 field_info['value'] = str(value)
@@ -1742,7 +1738,7 @@ class MutagenHandler:
             
             # Handle ASF value types
             if isinstance(value, list) and value:
-                text_value = str(value[0].value) if hasattr(value[0], 'value') else str(value[0])
+                text_value = self.join_values(value)
             else:
                 text_value = str(value.value) if hasattr(value, 'value') else str(value)
             
@@ -1780,7 +1776,7 @@ class MutagenHandler:
             
             # APEv2 tags can be lists
             if isinstance(value, list):
-                text_value = str(value[0]) if value else ''
+                text_value = self.join_values(value)
             else:
                 text_value = str(value)
             
@@ -2002,7 +1998,7 @@ class MutagenHandler:
                 tags[txxx_key] = TXXX(
                     encoding=3,  # UTF-8
                     desc=field_name,
-                    text=[field_value]
+                    text=self._mv(field_value, self._id3_current(tags, txxx_key), field_name)
                 )
             else:
                 # Remove field if empty value
@@ -2024,7 +2020,7 @@ class MutagenHandler:
             field_key = field_name.upper()
             
             if field_value:
-                audio_file[field_key] = field_value
+                audio_file[field_key] = self._mv(field_value, audio_file.get(field_key), field_key)
             else:
                 # Remove field if empty value
                 if field_key in audio_file:
@@ -2046,7 +2042,7 @@ class MutagenHandler:
             
             if field_value:
                 # MP4 freeform atoms store bytes
-                audio_file[key] = [field_value.encode('utf-8')]
+                audio_file[key] = [v.encode('utf-8') for v in self._mv(field_value, audio_file.get(key), key)]
             else:
                 # Remove field if empty value
                 if key in audio_file:
@@ -2066,7 +2062,7 @@ class MutagenHandler:
             field_key = f"WM/{field_name}" if not field_name.startswith('WM/') else field_name
             
             if field_value:
-                audio_file[field_key] = field_value
+                audio_file[field_key] = self._mv(field_value, audio_file.get(field_key), field_key)
             else:
                 # Remove field if empty value
                 if field_key in audio_file:
@@ -2084,7 +2080,7 @@ class MutagenHandler:
         try:
             # APEv2 tags are straightforward
             if field_value:
-                audio_file[field_name] = field_value
+                audio_file[field_name] = self._mv(field_value, audio_file.get(field_name), field_name)
             else:
                 # Remove field if empty value
                 if field_name in audio_file:
@@ -2097,6 +2093,68 @@ class MutagenHandler:
             logger.error(f"Error writing custom APEv2 field: {e}")
             return False
     
+    # ---------- Tags with several values (e.g. two GENRE entries) ----------
+    # Shown joined with "; " (as foobar2000 does). When saving, a value containing ";"
+    # is split back into separate values for Genre, and for any tag that already has
+    # several values in the file; otherwise it is written as typed.
+    MULTI_VALUE_SEPARATOR = '; '
+    MULTI_VALUE_ALWAYS = {'genre', 'tcon', '\xa9gen', 'wm/genre'}
+
+    @staticmethod
+    def _value_text(v) -> str:
+        if hasattr(v, 'value'):            # ASF attribute
+            v = v.value
+        if isinstance(v, bytes):           # MP4 freeform atom
+            try:
+                return v.decode('utf-8')
+            except UnicodeDecodeError:
+                return v.decode('latin-1', 'replace')
+        return str(v)
+
+    def join_values(self, values) -> str:
+        """All values of a tag as one string: ['Grime', 'Pop'] -> 'Grime; Pop'"""
+        if values is None:
+            return ''
+        if hasattr(values, 'text') and not isinstance(values, (str, bytes)):
+            values = values.text           # ID3 text frame
+        if not isinstance(values, (list, tuple)):
+            return self._value_text(values)
+        parts = [self._value_text(v) for v in values]
+        non_empty = [p for p in parts if p.strip()]
+        if len(non_empty) <= 1:
+            return non_empty[0] if non_empty else (parts[0] if parts else '')
+        return self.MULTI_VALUE_SEPARATOR.join(non_empty)
+
+    def _current_values(self, current) -> List[str]:
+        if current is None:
+            return []
+        if hasattr(current, 'text') and not isinstance(current, (str, bytes)):
+            current = current.text
+        if not isinstance(current, (list, tuple)):
+            current = [current]
+        return [self._value_text(v) for v in current if self._value_text(v).strip()]
+
+    def _mv(self, value, current=None, key: str = ''):
+        """
+        Value(s) to write: a list with one value, or several values when the text
+        contains ';' and the tag is Genre or already has several values in the file.
+        """
+        if not isinstance(value, str):
+            return value
+        if ';' in value and (str(key).lower() in self.MULTI_VALUE_ALWAYS or
+                             len(self._current_values(current)) > 1):
+            parts = [part.strip() for part in value.split(';') if part.strip()]
+            if len(parts) > 1:
+                return parts
+        return [value]
+
+    @staticmethod
+    def _id3_current(tags, key):
+        try:
+            return tags.get(key) if tags is not None else None
+        except Exception:
+            return None
+
     @staticmethod
     def priv_owner(field_id: str) -> Optional[str]:
         """'PRIV:WM/WMContentID:<binary>' -> 'WM/WMContentID' (None if not a PRIV key)"""
