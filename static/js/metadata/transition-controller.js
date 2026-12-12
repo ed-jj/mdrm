@@ -158,9 +158,10 @@
         handlePaste(event) {
             const input = event.target;
             
-            // Check if it's a monitored metadata field
+            // Check if it's a monitored metadata field (panel fields like LABEL / COUNTRY
+            // always stay plain text boxes)
             if (input.tagName !== 'INPUT' || !input.closest('.metadata') || 
-                input.dataset.editing !== 'true' || input.disabled) {
+                input.dataset.editing !== 'true' || input.disabled || input.dataset.panel === 'true') {
                 return;
             }
             
@@ -193,8 +194,9 @@
             const charCount = input.value.length;
             const fieldId = input.getAttribute('data-field') || input.id;
             
-            // Only transition if actively editing (not for programmatic changes)
-            const isActivelyEditing = input.dataset.editing === 'true';
+            // Only transition if actively editing (not for programmatic changes);
+            // panel fields (LABEL, COUNTRY, ...) always stay plain text boxes
+            const isActivelyEditing = input.dataset.editing === 'true' && input.dataset.panel !== 'true';
             
             
             // Check if we should transition to modal
