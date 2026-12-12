@@ -223,7 +223,7 @@
         setupKeyboardShortcuts() {
             document.addEventListener('keydown', (e) => {
                 // Skip if typing in an input
-                if (e.target.tagName === 'INPUT') return;
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
                 
                 // Filter shortcut: /
                 if (e.key === '/') {

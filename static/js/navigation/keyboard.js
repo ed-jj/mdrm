@@ -119,7 +119,7 @@
             // Handle click events on metadata input fields to immediately activate editing
             document.addEventListener('click', (e) => {
                 // First, check if there's any field currently in editing mode
-                const currentlyEditingField = document.querySelector('.metadata input[type="text"][data-editing="true"]');
+                const currentlyEditingField = document.querySelector('.metadata :is(input[type="text"], textarea.tag-field)[data-editing="true"]');
                 
                 // If clicking anywhere outside the currently editing field, exit edit mode
                 // BUT only if the mousedown also started outside the field (to handle text selection)
@@ -134,7 +134,7 @@
                 
                 // When clicking oversized button, properly handle fields in editing mode
                 if (e.target.classList.contains('oversized-field-button')) {
-                    const editingFields = document.querySelectorAll('.metadata input[type="text"][data-editing="true"]');
+                    const editingFields = document.querySelectorAll('.metadata :is(input[type="text"], textarea.tag-field)[data-editing="true"]');
                     editingFields.forEach(field => {
                         field.blur();
                         field.dataset.editing = 'false';
@@ -142,13 +142,13 @@
                     });
                 }
                 
-                if (e.target.tagName === 'INPUT' && e.target.type === 'text' && 
+                if (window.MetadataRemote.isTextField(e.target) && 
                     e.target.closest('.metadata') && e.target.dataset.editing === 'false' &&
                     !e.target.classList.contains('oversized-field-input')) {
                     
                     
                     // Clear focus from any other metadata input fields first
-                    document.querySelectorAll('.metadata input[type="text"]').forEach(input => {
+                    document.querySelectorAll('.metadata :is(input[type="text"], textarea.tag-field)').forEach(input => {
                         if (input !== e.target) {
                             input.blur();
                             input.dataset.editing = 'false';
@@ -256,9 +256,25 @@
                     }
                     
                     // Handle input fields
-                    if (e.target.tagName === 'INPUT' && e.target.type === 'text') {
+                    if (window.MetadataRemote.isTextField(e.target)) {
                         // Check if field is in edit mode
                         const isEditing = e.target.dataset.editing === 'true';
+                        const isTextarea = e.target.tagName === 'TEXTAREA';
+                        // Shift+Enter adds a line break in a tag field (e.g. lyrics)
+                        if (e.key === 'Enter' && e.shiftKey && isEditing && isTextarea) {
+                            return;
+                        }
+                        // Wrapped (multi-line) field: Up / Down move the cursor between lines,
+                        // and only leave the field from the first / last line
+                        if (isEditing && isTextarea && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+                            const lineHeight = parseFloat(getComputedStyle(e.target).lineHeight) || 20;
+                            const multiLine = e.target.scrollHeight > lineHeight * 1.8;
+                            const atStart = e.target.selectionStart === 0;
+                            const atEnd = e.target.selectionEnd === e.target.value.length;
+                            if (multiLine && ((e.key === 'ArrowUp' && !atStart) || (e.key === 'ArrowDown' && !atEnd))) {
+                                return;
+                            }
+                        }
                         if (e.key === 'Enter') {
                             e.preventDefault();
                             if (isEditing) {
@@ -521,7 +537,7 @@
                 }
                 
                 // Ensure focusedPane is set correctly when focusing on metadata fields
-                if (e.target.tagName === 'INPUT' && e.target.type === 'text' && 
+                if (window.MetadataRemote.isTextField(e.target) && 
                     e.target.closest('.metadata')) {
                     // Set focusedPane to metadata if it's not already
                     if (State.focusedPane !== 'metadata') {
@@ -571,7 +587,7 @@
                 (event) => {
                     // Find the field element - check if we're on an input with data-field
                     const field = event.target.closest('[data-field]');
-                    if (field && event.target.tagName === 'INPUT') {
+                    if (field && window.MetadataRemote.isTextField(event.target)) {
                         event.preventDefault();
                         const fieldId = field.dataset.field || event.target.id;
                         if (fieldId) {
@@ -626,7 +642,7 @@
             // Fields in the top section (standard + panel fields), in on-screen order
             const standardFieldsContainer = document.getElementById('standard-fields-container');
             if (standardFieldsContainer) {
-                standardFieldsContainer.querySelectorAll('input[type="text"], button.oversized-field-button').forEach(field => {
+                standardFieldsContainer.querySelectorAll('input[type="text"], textarea.tag-field, button.oversized-field-button').forEach(field => {
                     if (field.id) {
                         navigableElements.push('#' + field.id);
                     }
@@ -641,7 +657,7 @@
             
             if (dynamicFieldsContainer) {
                 // Select both inputs and oversized buttons for dynamic fields
-                const dynamicFields = dynamicFieldsContainer.querySelectorAll('input[data-dynamic="true"], button.oversized-field-button');
+                const dynamicFields = dynamicFieldsContainer.querySelectorAll(':is(input, textarea)[data-dynamic="true"], button.oversized-field-button');
                 
                 dynamicFields.forEach(field => {
                     if (field.id) {
@@ -655,7 +671,7 @@
             navigableElements.push('.audio-fields-toggle');
             const audioFieldsContainer = document.getElementById('audio-fields-container');
             if (audioFieldsContainer) {
-                audioFieldsContainer.querySelectorAll('input[data-dynamic="true"], button.oversized-field-button').forEach(field => {
+                audioFieldsContainer.querySelectorAll(':is(input, textarea)[data-dynamic="true"], button.oversized-field-button').forEach(field => {
                     if (field.id) navigableElements.push('#' + field.id);
                 });
             }
@@ -705,7 +721,7 @@
             // Covers full-width fields (controls next to the field) and the multi-column rows
             // (Track/Disc/Year and the panel rows, whose controls appear underneath the row)
             const topSectionInputs = standardFieldsContainer ?
-                Array.from(standardFieldsContainer.querySelectorAll('input[type="text"]')) : [];
+                Array.from(standardFieldsContainer.querySelectorAll(':is(input[type="text"], textarea.tag-field)')) : [];
             for (let i = topSectionInputs.length - 1; i >= 0; i--) {
                 const input = topSectionInputs[i];
                 const fieldIndex = focusableElements.indexOf(input);
@@ -738,7 +754,7 @@
             if (dynamicFieldsContainer) {
                 const dynamicFields = dynamicFieldsContainer.querySelectorAll('.dynamic-field');
                 dynamicFields.forEach(fieldGroup => {
-                    const input = fieldGroup.querySelector('input[data-dynamic="true"]');
+                    const input = fieldGroup.querySelector(':is(input, textarea)[data-dynamic="true"]');
                     if (input) {
                         const inputIndex = focusableElements.findIndex(el => el === input);
                         if (inputIndex !== -1) {
@@ -796,7 +812,7 @@
                 // Handle horizontal navigation for grouped fields (Track, Disc, Year)
                 const parentGroup = activeElement.closest('.form-group-three-column');
                 if (parentGroup) {
-                    const inputs = Array.from(parentGroup.querySelectorAll('input'));
+                    const inputs = Array.from(parentGroup.querySelectorAll('input, textarea.tag-field'));
                     const inputIndex = inputs.indexOf(activeElement);
                     
                     if (key === 'ArrowLeft' && inputIndex > 0) {
@@ -829,7 +845,7 @@
             if (nextIndex !== -1 && focusableElements[nextIndex]) {
                 focusableElements[nextIndex].focus();
                 
-                if (focusableElements[nextIndex].tagName === 'INPUT') {
+                if (window.MetadataRemote.isTextField(focusableElements[nextIndex])) {
                     // Set to non-edit mode when navigating to input
                     focusableElements[nextIndex].dataset.editing = 'false';
                     focusableElements[nextIndex].readOnly = true;

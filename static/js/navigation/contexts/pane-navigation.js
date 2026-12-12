@@ -124,7 +124,7 @@
                     event.preventDefault();
                     
                     // Exit edit mode if currently editing a metadata field
-                    if (event.target.tagName === 'INPUT' && event.target.dataset.editing === 'true') {
+                    if ((event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA') && event.target.dataset.editing === 'true') {
                         // Check if inference suggestions are active for this field
                         const fieldId = event.target.id;
                         const suggestionsEl = document.getElementById(`${fieldId}-suggestions`);
@@ -320,7 +320,7 @@
             
             if (metadataForm) {
                 // Look for the first visible, enabled text input in the metadata form
-                focusTarget = metadataForm.querySelector('input[type="text"]:not([disabled]):not([style*="display: none"])');
+                focusTarget = metadataForm.querySelector(':is(input[type="text"], textarea.tag-field):not([disabled]):not([style*="display: none"])');
             }
             
             // If no metadata field is available, fall back to the filename display
@@ -330,7 +330,7 @@
             
             if (focusTarget) {
                 // For input fields, ensure they're in read-only mode initially
-                if (focusTarget.tagName === 'INPUT' && focusTarget.type === 'text') {
+                if (window.MetadataRemote.isTextField(focusTarget)) {
                     focusTarget.dataset.editing = 'false';
                     focusTarget.readOnly = true;
                 }

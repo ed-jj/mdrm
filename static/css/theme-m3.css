@@ -576,3 +576,41 @@ html .image-rename-btn:disabled { opacity: 0.6; cursor: default; }
 
 /* "Save all fields to file" / "Reset": only while there are unsaved edits */
 #metadata-section .buttons.no-changes { display: none !important; }
+
+/* ===== Tag fields: auto-growing textareas (long values wrap and show in full) =====
+   One line looks exactly like the old single-line boxes. */
+html .metadata textarea.tag-field {
+    display: block; width: 100%; box-sizing: border-box; margin: 0;
+    padding: 0.5rem 0.75rem; font-family: inherit; font-size: 0.95rem; line-height: 1.2;
+    resize: none; overflow: hidden; min-height: 0;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+    background: var(--m-lowest) !important; color: var(--m-on-surf) !important;
+    border: 1px solid var(--m-outline) !important; border-radius: 8px !important; box-shadow: none !important;
+    outline: none; transform: none;
+}
+html .metadata textarea.tag-field::placeholder { color: var(--m-outline) !important; opacity: 1; }
+html .metadata textarea.tag-field:hover { border-color: var(--m-on-surf) !important; }
+/* focus / editing: 2px look without changing the border width (so the height doesn't jump) */
+html .metadata textarea.tag-field:focus,
+html .metadata textarea.tag-field[data-editing="true"] {
+    border-color: var(--m-p) !important; box-shadow: inset 0 0 0 1px var(--m-p) !important; outline: none !important;
+}
+html .metadata textarea.tag-field:disabled { opacity: 0.6; }
+html .metadata textarea.tag-field[readonly]:not([data-editing="true"]) { cursor: default; }
+.input-wrapper:has(.inference-loading.active) textarea.tag-field { padding-right: 2rem; }
+@media (max-width: 900px) {
+    /* 16px stops phones zooming in when a field is tapped */
+    html .metadata textarea.tag-field { font-size: 16px; }
+}
+html .metadata input[type="text"] { font-family: inherit; }
+
+/* Desktop: the file name + ‹ › stay at the top of the tag panel while scrolling,
+   so you can step through files while looking at a tag further down */
+@media (min-width: 901px) {
+    html #metadata-section > .metadata-title {
+        /* -12px covers the panel's top padding so nothing shows above it */
+        position: sticky; top: -12px; z-index: 20;
+        background: var(--m-lowest) !important;
+        margin-top: -12px; padding-top: calc(12px + 0.5rem); padding-bottom: 0.5rem;
+    }
+}

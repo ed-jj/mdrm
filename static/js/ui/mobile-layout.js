@@ -220,6 +220,9 @@
 
             this.updateCrumb();
             if (isMobile()) recordHistory(true);
+            // Tag boxes in a tab that was hidden can only be measured once shown
+            const Editor = window.MetadataRemote.Metadata && window.MetadataRemote.Metadata.Editor;
+            if (Editor && Editor.autosizeFields) requestAnimationFrame(() => Editor.autosizeFields());
         },
 
         /**

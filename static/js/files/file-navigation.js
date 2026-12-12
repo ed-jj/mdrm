@@ -34,6 +34,57 @@
     let promptKeyHandler = null;
     let promptReturnFocus = null;
 
+    /** The element that scrolls the tag panel (differs between desktop and phone layouts) */
+    function tagScroller() {
+        let el = document.getElementById('metadata-section');
+        while (el && el !== document.body) {
+            const oy = getComputedStyle(el).overflowY;
+            if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight) return el;
+            el = el.parentElement;
+        }
+        return document.scrollingElement;
+    }
+
+    /**
+     * Remember where the tag panel is scrolled to: the first tag field at the top of the
+     * visible area and how far down it sits, plus the raw scroll position as a fallback.
+     */
+    function captureScroll() {
+        const scroller = tagScroller();
+        if (!scroller) return null;
+        const top = scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top;
+        let anchor = null;
+        const fields = document.querySelectorAll('#metadata-section [data-field]:is(input, textarea, button)');
+        for (const el of fields) {
+            if (!el.offsetParent) continue;
+            const rect = el.getBoundingClientRect();
+            if (rect.bottom > top) {
+                anchor = { field: el.dataset.field, offset: rect.top - top };
+                break;
+            }
+        }
+        return { scrollTop: scroller.scrollTop, anchor };
+    }
+
+    /** Scroll the newly loaded file so the same tag is at the same place */
+    function restoreScroll(saved) {
+        if (!saved) return;
+        const scroller = tagScroller();
+        if (!scroller) return;
+        const Editor = window.MetadataRemote.Metadata && window.MetadataRemote.Metadata.Editor;
+        if (Editor && Editor.autosizeFields) Editor.autosizeFields(true);
+        const top = scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top;
+        if (saved.anchor) {
+            const el = Array.from(document.querySelectorAll('#metadata-section [data-field]:is(input, textarea, button)'))
+                .find(node => node.dataset.field === saved.anchor.field && node.offsetParent);
+            if (el) {
+                scroller.scrollTop += (el.getBoundingClientRect().top - top) - saved.anchor.offset;
+                return;
+            }
+        }
+        scroller.scrollTop = saved.scrollTop;
+    }
+
     function fileItems() {
         return Array.from(document.querySelectorAll('#file-list li[data-filepath]'));
     }
@@ -198,7 +249,11 @@
                 if (!freshTarget) return;
 
                 freshTarget.scrollIntoView({ block: 'nearest' });
+                // Keep the tag panel scrolled to the same tag, to compare a tag across files
+                const savedScroll = captureScroll();
                 await window.MetadataRemote.Files.Manager.loadFile(freshTarget.dataset.filepath, freshTarget);
+                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                restoreScroll(savedScroll);
             } finally {
                 busy = false;
                 this.updateButtons();
