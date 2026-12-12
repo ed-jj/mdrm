@@ -493,9 +493,8 @@
                     // Update the field in the main UI
                     const input = document.querySelector(`[data-field="${field}"]`);
                     if (input) {
-                        // Keep showing "Click to view/edit"
-                        input.value = 'Click to view/edit';
-                        // Update the stored original value
+                        // The button keeps showing "Click to view/edit"; the value lives in data-value
+                        input.dataset.value = value;
                         input.dataset.originalValue = value;
                     }
                     
@@ -557,7 +556,7 @@
                     // Update the field in the main UI
                     const input = document.querySelector(`[data-field="${field}"]`);
                     if (input) {
-                        input.value = 'Click to view/edit';
+                        input.dataset.value = value;
                         input.dataset.originalValue = value;
                     }
                     

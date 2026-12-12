@@ -132,6 +132,17 @@
     }
     
     // HTML escape function to prevent XSS and display issues
+    // Long values (100+ characters) are shown as a "Click to view/edit" button that keeps
+    // the real value in data-value. Always read field values through this, never el.value.
+    const OVERSIZED_LABEL = 'Click to view/edit';
+    function fieldElementValue(el) {
+        if (!el) return '';
+        if (el.tagName === 'BUTTON' || el.classList.contains('oversized-field-button')) {
+            return el.dataset.value !== undefined ? el.dataset.value : '';
+        }
+        return el.value;
+    }
+
     function escapeHtml(unsafe) {
         if (unsafe === null || unsafe === undefined) return '';
         return String(unsafe)
@@ -392,7 +403,8 @@
                 const input = document.getElementById(field);
                 if (input && !input.disabled) {
                     // Treat single space as empty to ensure consistency
-                    const value = input.value === ' ' ? '' : input.value;
+                    const raw = fieldElementValue(input);
+                    const value = raw === ' ' ? '' : raw;
                     const original = State.originalMetadata[field] || '';
                     // Fields are always shown now - don't create empty tags in files that lack them
                     if (value === '' && (original === '' || original === ' ')) {
@@ -426,6 +438,11 @@
                         data[fieldId] = fieldInfo.value === ' ' ? '' : fieldInfo.value;
                     }
                 }
+            });
+            
+            // Safety net: the long-field button label must never end up in a tag
+            Object.keys(data).forEach(key => {
+                if (data[key] === OVERSIZED_LABEL) delete data[key];
             });
             
             if (State.pendingAlbumArt) {
@@ -542,8 +559,8 @@
             
             const standardChanged = standardFields.some(field => {
                 const input = document.getElementById(field);
-                if (!input || input.disabled || input.tagName !== 'INPUT') return false;
-                return norm(input.value) !== norm(State.originalMetadata[field]);
+                if (!input || input.disabled) return false;
+                return norm(fieldElementValue(input)) !== norm(State.originalMetadata[field]);
             });
             if (standardChanged) return true;
             
@@ -1176,7 +1193,8 @@
                             const fieldInfo = {
                                 field_name: field,
                                 display_name: info.display,
-                                value: value,
+                                // current value (updated after a save in the popup), not the one at load
+                                value: fieldElementValue(element),
                                 is_editable: true
                             };
                             window.MetadataRemote.Metadata.FieldEditModal.open(field, fieldInfo, element);
